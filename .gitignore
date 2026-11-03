@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+.next/
+out/
+.turbopack/
+.umi/
+.umi-production/
+.umi-test/
+.umi-undefined/
+*.tsbuildinfo
+
+# Caches, coverage, test output
+.cache/
+coverage/
+.vitest/
+e2e-out/
+playwright-report/
+test-results/
+.wrangler/
+.prisma/
+requestRecord.mock.js
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+!.env.production.example
+!.env.development.example
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.history/
+*~
+*bak
+
+# Local tool settings
+.claude/settings.local.json
+.worktrees/

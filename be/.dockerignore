@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+.agents
+docs
+tests
+scripts
+*.log
+.DS_Store

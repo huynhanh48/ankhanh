@@ -1,0 +1,12 @@
+export * from './iam.types.js';
+export * from './iam.errors.js';
+export * from './dtos/iam.dto.js';
+export * from './repositories/iam.repository.js';
+export * from './services/password.service.js';
+export * from './services/token.service.js';
+export * from './services/iam.service.js';
+export { authenticate } from './policies/iam.policy.js';
+export * from './controllers/iam.controller.js';
+export * from './routes/iam.routes.js';
+export * from './services/authorization.service.js';
+export * from './policies/authorization.middleware.js';

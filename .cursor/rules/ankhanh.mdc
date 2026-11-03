@@ -1,0 +1,8 @@
+---
+description: "Quy tắc dự án An Khánh Logistics áp dụng cho mọi yêu cầu trong workspace."
+alwaysApply: true
+---
+
+Đọc và tuân thủ quy tắc chuẩn trong [`../../AGENTS.md`](../../AGENTS.md) ở repository root trước khi thực hiện công việc.
+
+Khi làm việc trong Backend hoặc Frontend, đọc thêm [`../../be/AGENTS.md`](../../be/AGENTS.md) hoặc [`../../fe/AGENTS.md`](../../fe/AGENTS.md). Không sao chép hoặc tạo quy tắc mâu thuẫn với nguồn chuẩn.

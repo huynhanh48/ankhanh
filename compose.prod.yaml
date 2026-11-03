@@ -1,0 +1,12 @@
+services:
+  backend:
+    ports:
+      - "${BACKEND_PORT:-4000}:4000"
+
+  frontend:
+    ports:
+      - "${FRONTEND_PORT:-4001}:80"
+
+  web:
+    ports:
+      - "${WEB_PORT:-4002}:3000"

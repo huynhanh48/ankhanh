@@ -1,0 +1,33 @@
+import { Router } from "express";
+import { authenticate, requireAnyPermission, requirePermission } from "../../iam/policies/iam.policy.js";
+import { OmsController } from "../controllers/oms.controller.js";
+import { OmsService } from "../services/oms.service.js";
+import type { IamService } from "../../iam/services/iam.service.js";
+import type { TokenService } from "../../iam/services/token.service.js";
+
+export const buildOmsRouter = (controller: OmsController, tokens: TokenService, iam: IamService): Router => {
+  const router = Router(); const auth = authenticate(tokens, iam);
+  router.post("/shipments", auth, requirePermission("shipment.create"), controller.createShipment);
+  router.post("/shipments/archive", auth, requirePermission("shipment.archive"), controller.archiveShipments);
+  router.post("/shipments/restore", auth, requirePermission("shipment.archive"), controller.restoreShipments);
+  router.get("/shipments", auth, requirePermission("shipment.read"), controller.listShipments);
+  router.get("/shipments/:id", auth, requirePermission("shipment.read"), controller.getShipment);
+  router.patch("/shipments/:id", auth, requireAnyPermission("shipment.update", "oms:manage"), controller.updateShipment);
+  router.patch("/shipments/:id/status", auth, requireAnyPermission("shipment.update", "oms:manage"), controller.updateShipmentStatus);
+  router.get("/shipments/:id/status-updates", auth, requirePermission("shipment.read"), controller.listShipmentStatusUpdates);
+  router.post("/shipments/:id/status-updates", auth, requireAnyPermission("shipment.update", "oms:manage"), controller.createShipmentStatusUpdate);
+  router.patch("/shipments/:id/status-updates/:updateId", auth, requireAnyPermission("shipment.update", "oms:manage"), controller.updateShipmentStatusUpdate);
+  router.delete("/shipments/:id/status-updates/:updateId", auth, requireAnyPermission("shipment.update", "oms:manage"), controller.deleteShipmentStatusUpdate);
+  router.post("/shipments/:id/packages", auth, requirePermission("package.create"), controller.createPackage);
+  router.post("/packages/archive", auth, requirePermission("package.archive"), controller.archivePackages);
+  router.post("/packages/restore", auth, requirePermission("package.archive"), controller.restorePackages);
+  router.get("/packages", auth, requirePermission("package.read"), controller.listPackages);
+  router.get("/packages/:id", auth, requirePermission("package.read"), controller.getPackage);
+  router.post("/packages/labels.pdf", auth, requirePermission("package.read"), controller.packageLabels);
+  router.get("/packages/:id/label.pdf", auth, requirePermission("package.read"), controller.packageLabel);
+  router.get("/packages/:id/events", auth, requirePermission("package.read"), controller.getPackageEvents);
+  router.post("/packages/:id/delivery-confirmation", auth, requirePermission("package.update"), controller.confirmPackageDelivery);
+  router.get("/shipments/:id/document.pdf", auth, requirePermission("shipment.read"), controller.shipmentDocument);
+  router.patch("/packages/:id/measurements", auth, requireAnyPermission("package.update", "package.measurements.update", "oms:manage"), controller.updateMeasurements);
+  return router;
+};

@@ -1,0 +1,83 @@
+services:
+  backend:
+    build:
+      target: development
+    environment:
+      NODE_ENV: development
+      # tsx watch uses chokidar. Polling keeps host-side edits reliable even when
+      # the host filesystem does not forward inotify events into the VM.
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "1000"
+    command: ["sh", "-c", "npx prisma migrate deploy && npm run dev"]
+    ports:
+      - "${BACKEND_PORT:-4000}:4000"
+    volumes:
+      - ./be:/app
+      - be_node_modules:/app/node_modules
+    healthcheck:
+      start_period: 60s
+
+  frontend:
+    build:
+      target: development
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8000
+      API_PROXY_TARGET: http://backend:4000
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:4001}
+      CHOKIDAR_USEPOLLING: "true"
+    command: ["npm", "run", "dev"]
+    ports:
+      - "${FRONTEND_PORT:-4001}:8000"
+    volumes:
+      - ./fe:/app
+      - fe_node_modules:/app/node_modules
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:8000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      start_period: 30s
+
+  web:
+    build:
+      target: development
+    environment:
+      PORT: 5173
+      HOSTNAME: 0.0.0.0
+      WATCHPACK_POLLING: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:4000/api/v1}
+      NEXT_PUBLIC_ADMIN_PORTAL_URL: ${NEXT_PUBLIC_ADMIN_PORTAL_URL:-http://localhost:4001}
+      NEXT_PUBLIC_BRAND_NAME: ${NEXT_PUBLIC_BRAND_NAME:-AN KHÁNH LOGISTICS}
+      NEXT_PUBLIC_LEGAL_NAME: ${NEXT_PUBLIC_LEGAL_NAME:-Công ty Cổ phần Vận tải An Khánh}
+      NEXT_PUBLIC_TAX_CODE: ${NEXT_PUBLIC_TAX_CODE:-0109876543}
+      NEXT_PUBLIC_HOTLINE: ${NEXT_PUBLIC_HOTLINE:-1900 6868}
+      NEXT_PUBLIC_CONTACT_EMAIL: ${NEXT_PUBLIC_CONTACT_EMAIL:-contact@ankhanhlogistics.vn}
+      NEXT_PUBLIC_DISPATCH_EMAIL: ${NEXT_PUBLIC_DISPATCH_EMAIL:-dispatch@ankhanhlogistics.vn}
+      NEXT_PUBLIC_HEADQUARTERS: ${NEXT_PUBLIC_HEADQUARTERS:-Số 1 Đại lộ Thăng Long, Mễ Trì, Nam Từ Liêm, Hà Nội}
+      NEXT_PUBLIC_BUSINESS_HOURS: ${NEXT_PUBLIC_BUSINESS_HOURS:-Thứ 2 - Thứ 7, 07:30 - 18:30}
+    # Next.js 16 defaults to Turbopack, whose Rust watcher ignores bind-mount
+    # inotify/polling, so host-side edits are not picked up. Use the webpack dev
+    # server here, which honors WATCHPACK_POLLING for hot reload.
+    command: ["npm", "run", "dev", "--", "--hostname", "0.0.0.0", "--webpack"]
+    ports:
+      - "${WEB_PORT:-4002}:5173"
+    volumes:
+      - ./web:/app
+      - web_node_modules:/app/node_modules
+      - web_next:/app/.next
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      start_period: 60s
+
+volumes:
+  be_node_modules:
+  fe_node_modules:
+  web_node_modules:
+  web_next:

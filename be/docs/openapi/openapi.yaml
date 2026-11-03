@@ -1,0 +1,1146 @@
+openapi: 3.1.0
+info:
+  title: An Khanh Backend API
+  version: 0.1.0
+  description: Phase 1 IAM/audit, Phase 2 OMS/WMS, Phase 3 Fleet/Route/Trip planning, and Vietnam address reference API.
+servers:
+  - url: http://localhost:3000
+paths:
+  /health:
+    get:
+      operationId: healthCheck
+      summary: Service health check
+      responses:
+        '200': { description: Server is healthy }
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Authenticate with email and password
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } } }
+      responses: { '200': { description: Authenticated }, '401': { $ref: '#/components/responses/Unauthorized' } }
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshToken
+      summary: Rotate a refresh token
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RefreshRequest' } } } }
+      responses: { '200': { description: Tokens rotated }, '401': { $ref: '#/components/responses/Unauthorized' } }
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Revoke a refresh token if valid
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/RefreshRequest' } } } }
+      responses: { '204': { description: Logged out } }
+  /api/v1/me:
+    get:
+      operationId: getCurrentUser
+      summary: Get the authenticated user, effective roles, and permissions
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Current user }, '401': { $ref: '#/components/responses/Unauthorized' } }
+  /api/v1/me/permissions:
+    get:
+      operationId: getCurrentUserPermissions
+      summary: List effective permissions of the authenticated user
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Effective permissions }, '401': { $ref: '#/components/responses/Unauthorized' } }
+  /api/v1/permissions:
+    get:
+      operationId: listPermissions
+      summary: List permissions
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Permission list }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /api/v1/roles:
+    get:
+      operationId: listRoles
+      summary: List roles with their permissions
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Role list }, '403': { $ref: '#/components/responses/Forbidden' } }
+    post:
+      operationId: createRole
+      summary: Create a role
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RoleInput' } } } }
+      responses: { '201': { description: Role created }, '400': { $ref: '#/components/responses/ValidationError' }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /api/v1/roles/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      operationId: updateRole
+      summary: Update a role
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RoleInput' } } } }
+      responses: { '200': { description: Role updated }, '404': { $ref: '#/components/responses/NotFound' } }
+    delete:
+      operationId: deleteRole
+      summary: Delete a role
+      security: [{ bearerAuth: [] }]
+      responses: { '204': { description: Role deleted }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/roles/{id}/permissions:
+    put:
+      operationId: replaceRolePermissions
+      summary: Replace all permissions assigned to a role
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [permissionIds], properties: { permissionIds: { type: array, items: { type: string, format: uuid } } } } } } }
+      responses: { '200': { description: Role permissions replaced }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/users/{id}/roles:
+    post:
+      operationId: addUserRole
+      summary: Assign a role to a user
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [roleId], properties: { roleId: { type: string, format: uuid } } } } } }
+      responses: { '204': { description: Role assigned }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/users:
+    get:
+      operationId: listUsers
+      summary: List users with roles and hub access
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: search, in: query, schema: { type: string, maxLength: 128 } }
+      responses: { '200': { description: Paginated users }, '403': { $ref: '#/components/responses/Forbidden' } }
+    post:
+      operationId: createUser
+      summary: Create an active user with an initial role
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, fullName, password, roleId]
+              properties:
+                email: { type: string, format: email, maxLength: 320 }
+                fullName: { type: string, minLength: 1, maxLength: 255 }
+                phone: { type: string, maxLength: 32 }
+                password: { type: string, minLength: 12, format: password }
+                roleId: { type: string, format: uuid }
+      responses:
+        '201': { description: User created with the selected role }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Email is already registered }
+  /api/v1/audit:
+    get:
+      operationId: listAuditLogs
+      summary: List the latest audit events
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses: { '200': { description: Audit events }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /api/v1/users/{id}/roles/{roleId}:
+    delete:
+      operationId: removeUserRole
+      summary: Remove a role from a user
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: roleId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses: { '204': { description: Role removed }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/shipments:
+    get:
+      operationId: listShipments
+      summary: List shipments with pagination, search, and status filtering
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: search, in: query, schema: { type: string, maxLength: 128 } }
+        - { name: status, in: query, schema: { type: string, enum: [DRAFT, CONFIRMED, PICKED_UP, IN_TRANSIT, DELIVERED, CANCELLED] } }
+      responses: { '200': { description: Paginated shipments }, '403': { $ref: '#/components/responses/Forbidden' } }
+    post:
+      operationId: createShipment
+      summary: Create a shipment and optionally inline customers
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateShipmentRequest' } } } }
+      responses: { '201': { description: Shipment created }, '400': { $ref: '#/components/responses/ValidationError' }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /api/v1/packages:
+    get:
+      operationId: listPackages
+      summary: List packages visible within the user's hub access
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: search, in: query, schema: { type: string, maxLength: 128 } }
+        - { name: status, in: query, schema: { type: string, enum: [CREATED, RECEIVED, AT_HUB, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, RETURNED, LOST, DAMAGED, CANCELLED] } }
+      responses: { '200': { description: Paginated packages }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /api/v1/shipments/{id}:
+    get:
+      operationId: getShipment
+      summary: Get shipment and its packages
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Shipment }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/shipments/{id}/packages:
+    post:
+      operationId: createPackage
+      summary: Split a shipment into a package with a server-generated QR tracking code
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreatePackageRequest' } } } }
+      responses: { '201': { description: Package created }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/packages/{id}:
+    get:
+      operationId: getPackage
+      summary: Get package, QR tracking code, assignment, and current location
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Package }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/packages/{id}/events:
+    get:
+      operationId: getPackageEvents
+      summary: Get immutable package tracking history
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Package events }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/packages/{id}/measurements:
+    patch:
+      operationId: updatePackageMeasurements
+      summary: Update Decimal weight and dimensions; denied while loaded on a trip
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Measurements' } } } }
+      responses: { '200': { description: Package updated }, '400': { $ref: '#/components/responses/ValidationError' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { description: Package is loaded } }
+  /api/v1/hubs/{id}/packages:
+    get:
+      operationId: listHubPackages
+      summary: List current packages at a hub
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+      responses: { '200': { description: Paginated hub packages }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/public/tracking/{trackingNumber}:
+    get:
+      operationId: getPublicTracking
+      summary: Public read-only shipment or package status for a scanned QR
+      parameters: [{ name: trackingNumber, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: Tracking summary without customer PII, content: { application/json: { schema: { $ref: '#/components/schemas/TrackingStatus' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/public/qr/{trackingNumber}:
+    get:
+      operationId: getPublicTrackingQr
+      summary: Public PNG QR for a valid tracking number
+      parameters: [{ name: trackingNumber, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: PNG image, content: { image/png: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/shipments/{id}/qr:
+    get:
+      operationId: getShipmentQr
+      summary: Authenticated PNG QR for a shipment
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: PNG image, content: { image/png: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/packages/{id}/qr:
+    get:
+      operationId: getPackageQr
+      summary: Authenticated PNG QR for a package
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: PNG image, content: { image/png: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/locations/provinces:
+    get:
+      operationId: listProvinces
+      summary: List Vietnam provinces from the local JSON cache
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Provinces with ward counts }, '503': { description: Address data unavailable } }
+  /api/v1/locations/provinces/{provinceCode}/wards:
+    get:
+      operationId: listProvinceWards
+      summary: List or search wards of a province
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: provinceCode, in: path, required: true, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses: { '200': { description: Paginated wards }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/locations/provinces/{provinceCode}/wards/{wardCode}:
+    get:
+      operationId: getProvinceWard
+      summary: Resolve one ward in a province
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: provinceCode, in: path, required: true, schema: { type: string } }
+        - { name: wardCode, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: Province and ward names }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/locations/resolve:
+    get:
+      operationId: resolveAddressCodes
+      summary: Resolve province/ward codes into a full address label
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: provinceCode, in: query, required: true, schema: { type: string } }
+        - { name: wardCode, in: query, required: true, schema: { type: string } }
+      responses: { '200': { description: Resolved address }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/locations/refresh:
+    post:
+      operationId: refreshAddressData
+      summary: Force a refresh from provinces.open-api.vn and rewrite the JSON cache
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Refreshed dataset }, '403': { $ref: '#/components/responses/Forbidden' }, '503': { description: Address source unavailable } }
+  /api/v1/hubs:
+    get:
+      operationId: listHubs
+      summary: List active hubs
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Hubs }, '403': { $ref: '#/components/responses/Forbidden' } }
+    post:
+      operationId: createHub
+      summary: Create a hub
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateHubRequest' } } } }
+      responses: { '201': { description: Hub created }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /api/v1/hubs/{id}:
+    patch:
+      operationId: updateHub
+      summary: Update hub details
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                code: { type: string, maxLength: 64 }
+                name: { type: string, maxLength: 255 }
+                address: { type: string, maxLength: 500 }
+                province: { type: string, maxLength: 128 }
+                latitude: { type: string, nullable: true, pattern: '^-?\d+(\.\d{1,7})?$', description: 'Vĩ độ -90..90. Phải gửi kèm longitude; null để xóa vị trí đã lưu.' }
+                longitude: { type: string, nullable: true, pattern: '^-?\d+(\.\d{1,7})?$', description: 'Kinh độ -180..180. Phải gửi kèm latitude; null để xóa vị trí đã lưu.' }
+      responses: { '200': { description: Hub updated }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { description: Hub code already exists } }
+    delete:
+      operationId: deactivateHub
+      summary: Deactivate a hub without deleting its history; blocked while packages, active routes, or active trips use it
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '204': { description: Hub deactivated }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { description: Hub is in use } }
+    get:
+      operationId: getHub
+      summary: Get a hub and its warehouse locations
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Hub }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/hubs/{id}/locations:
+    get:
+      operationId: listHubLocations
+      summary: List warehouse locations of a hub
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Locations }, '404': { $ref: '#/components/responses/NotFound' } }
+    post:
+      operationId: createHubLocation
+      summary: Create a warehouse location in a hub
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateLocationRequest' } } } }
+      responses: { '201': { description: Location created }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/users/{id}/hubs:
+    get:
+      operationId: listUserHubAccess
+      summary: List hub access grants for a user
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Hub access rows }, '404': { $ref: '#/components/responses/NotFound' } }
+    post:
+      operationId: grantUserHubAccess
+      summary: Grant active hub access to another user
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [hubId], properties: { hubId: { type: string, format: uuid } } } } } }
+      responses: { '201': { description: Hub access granted }, '403': { description: Self-grant is forbidden } }
+  /api/v1/users/{id}/hubs/{hubId}:
+    delete:
+      operationId: revokeUserHubAccess
+      summary: Revoke hub access from a user
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: hubId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses: { '204': { description: Hub access revoked }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/vehicles:
+    get:
+      operationId: listVehicles
+      summary: List active vehicles
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Vehicles } }
+    post:
+      operationId: createVehicle
+      summary: Create a vehicle with a required Decimal payload
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateVehicleRequest' } } } }
+      responses: { '201': { description: Vehicle created }, '409': { description: Plate number already exists } }
+  /api/v1/vehicles/{id}:
+    get:
+      operationId: getVehicle
+      summary: Get a vehicle
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Vehicle }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/drivers:
+    get:
+      operationId: listDrivers
+      summary: List active drivers
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Drivers } }
+    post:
+      operationId: createDriver
+      summary: Create a driver
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateDriverRequest' } } } }
+      responses: { '201': { description: Driver created }, '409': { description: Code or license already exists } }
+  /api/v1/drivers/linkable-users:
+    get:
+      operationId: listLinkableDriverUsers
+      summary: Active accounts that no driver profile uses yet (driver account picker)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: search, in: query, required: false, schema: { type: string } }]
+      responses: { '200': { description: Accounts with id, email, fullName and status } }
+  /api/v1/drivers/{id}:
+    get:
+      operationId: getDriver
+      summary: Get a driver
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Driver }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/routes:
+    get:
+      operationId: listRoutes
+      summary: List active routes with ordered stops
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Routes } }
+    post:
+      operationId: createRoute
+      summary: Create a route and ordered hub stops
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateRouteRequest' } } } }
+      responses: { '201': { description: Route created }, '400': { $ref: '#/components/responses/ValidationError' } }
+  /api/v1/routes/{id}:
+    get:
+      operationId: getRoute
+      summary: Get a route and its ordered stops
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Route }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/trips:
+    get:
+      operationId: listTrips
+      summary: Search and filter trips
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: search, in: query, schema: { type: string, maxLength: 128 } }
+        - { name: status, in: query, schema: { type: string, enum: [DRAFT, PLANNED, LOADING, DEPARTED, ARRIVED, CLOSED, CANCELLED] } }
+      responses: { '200': { description: Paginated trips }, '400': { $ref: '#/components/responses/ValidationError' } }
+    post:
+      operationId: createTrip
+      summary: Create a planned trip with route, vehicle, driver, and optional exact package list
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateTripRequest' } } } }
+      responses: { '201': { description: Trip planned }, '400': { description: Invalid route segment }, '409': { description: Overload, package route mismatch, or package already planned } }
+  /api/v1/trips/{id}:
+    get:
+      operationId: getTrip
+      summary: Get a trip with plan version and package rows
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Trip }, '404': { $ref: '#/components/responses/NotFound' } }
+  /api/v1/trips/{id}/packages:
+    post:
+      operationId: addTripPackages
+      summary: Add exact packages to a PLANNED trip; increments planVersion
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [packageIds], properties: { packageIds: { type: array, items: { type: string, format: uuid } } } } } } }
+      responses: { '200': { description: Trip plan updated }, '409': { description: Not editable, overload, route mismatch, or already planned } }
+  /api/v1/trips/{id}/packages/{packageId}:
+    delete:
+      operationId: removeTripPackage
+      summary: Remove a PLANNED package from a trip; increments planVersion
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: packageId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses: { '200': { description: Package removed from plan }, '409': { description: Not editable or package already loaded } }
+  /api/v1/trips/{id}/start-loading:
+    post:
+      operationId: startTripLoading
+      summary: Transition a PLANNED trip to LOADING
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Trip moved to LOADING }, '409': { description: Trip is not PLANNED } }
+  /api/v1/shipments/{id}/freight-charges:
+    get:
+      operationId: listFreightCharges
+      summary: List freight charges and payments for a shipment
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Charges }, '404': { $ref: '#/components/responses/NotFound' } }
+    post:
+      operationId: createFreightCharge
+      summary: Create a freight charge with a Decimal amount
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, amount]
+              properties:
+                code: { type: string }
+                description: { type: string }
+                amount: { type: string, example: '100000.00' }
+                currency: { type: string, default: VND }
+                dueAt: { type: string, format: date-time }
+      responses:
+        '201': { description: Charge created }
+        '409': { description: Duplicate charge code }
+  /api/v1/freight-charges/{id}:
+    get:
+      operationId: getFreightCharge
+      summary: Get a freight charge and its payments
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Charge }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/freight-charges/{id}/payments:
+    post:
+      operationId: recordFreightPayment
+      summary: Record a payment against a freight charge with Decimal balance enforcement
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, method]
+              properties:
+                amount: { type: string, example: '40000.00' }
+                method: { type: string }
+                reference: { type: string }
+                paidAt: { type: string, format: date-time }
+      responses:
+        '201': { description: Payment recorded }
+        '409': { description: Overpayment, already paid, or not payable }
+  /api/v1/reports/summary:
+    get:
+      operationId: getSummaryReport
+      summary: Operational and finance summary
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200': { description: Summary }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/manifests:
+    post:
+      operationId: createManifest
+      summary: Create a draft outbound manifest for a LOADING trip
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tripId]
+              properties:
+                tripId: { type: string, format: uuid }
+                packageIds: { type: array, items: { type: string, format: uuid } }
+      responses:
+        '201': { description: Draft manifest }
+        '409': { description: No loaded packages or package not loaded }
+  /api/v1/manifests/{id}:
+    get:
+      operationId: getManifest
+      summary: Get a manifest and its package items
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Manifest }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/manifests/{id}/confirm:
+    post:
+      operationId: confirmManifest
+      summary: Seal a manifest after matching its items to loaded packages
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Sealed manifest }
+        '409': { description: Empty, outdated, or not draft }
+  /api/v1/trips/{id}/departure-approvals:
+    post:
+      operationId: requestDepartureApproval
+      summary: Request approval to depart with fewer loaded packages than planned
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '201': { description: Pending approval }
+        '409': { description: Approval not required or already exists }
+  /api/v1/departure-approvals:
+    get:
+      operationId: listDepartureApprovals
+      summary: List departure approval requests
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: status, in: query, schema: { type: string, enum: [PENDING, APPROVED, REJECTED, CANCELLED] } }
+      responses: { '200': { description: Paginated departure approvals }, '400': { $ref: '#/components/responses/ValidationError' } }
+  /api/v1/departure-approvals/{id}/approve:
+    post:
+      operationId: approveDeparture
+      summary: Approve a pending departure request
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { comment: { type: string } } } } } }
+      responses:
+        '200': { description: Approved }
+        '409': { description: Stale or already decided }
+  /api/v1/departure-approvals/{id}/reject:
+    post:
+      operationId: rejectDeparture
+      summary: Reject a pending departure request
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { comment: { type: string } } } } } }
+      responses:
+        '200': { description: Rejected }
+        '409': { description: Stale or already decided }
+  /api/v1/trips/{id}/depart:
+    post:
+      operationId: departTrip
+      summary: Depart a fully or approved partially loaded trip
+      description: |
+        Kiểm tra lại tài nguyên ngay trước khi xuất chuyến trong cùng transaction: xe/tài xế không
+        được đang ở chuyến khác (VEHICLE_BUSY, DRIVER_BUSY), chuyến trước của cùng tài nguyên phải
+        đã hoàn thành (RESOURCE_NOT_READY) và xe phải đang ở Hub chất hàng (VEHICLE_WRONG_HUB).
+        Không tự đánh dấu hoàn thành chuyến trước để cho chuyến sau chạy.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Trip departed (Trip.resourceState được đặt lại READY; manifest chuyển DISPATCHED) }
+        '403': { description: Missing origin hub access }
+        '409': { description: 'Tài nguyên (VEHICLE_BUSY, DRIVER_BUSY, RESOURCE_NOT_READY, VEHICLE_WRONG_HUB) hoặc approval, manifest, capacity, package-location check failed' }
+  /api/v1/trips/{id}/arrive:
+    post:
+      operationId: arriveTrip
+      summary: Mark a departed trip as arrived at the destination hub
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Trip arrived }
+        '403': { description: Missing destination hub access }
+        '409': { description: Trip is not DEPARTED }
+  /api/v1/trips/{id}/start-unloading:
+    post:
+      operationId: startTripUnloading
+      summary: Start an unloading session at the destination hub
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Unloading session started or already started }
+        '403': { description: Missing destination hub access }
+        '409': { description: Trip is not ARRIVED }
+  /api/v1/trips/{id}/scan-unload:
+    post:
+      operationId: scanUnloadTripPackage
+      summary: Scan a package QR off a trip and reconcile it against the manifest
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trackingNumber]
+              properties:
+                trackingNumber: { type: string }
+                warehouseLocationId: { type: string, format: uuid }
+                condition: { type: string, enum: [OK, DAMAGED], default: OK }
+                note: { type: string }
+      responses:
+        '200': { description: Package unloaded or manifest/trip completed }
+        '403': { description: Missing destination hub access }
+        '409': { description: Not arrived, unloading not started, manifest mismatch, duplicate unload, or location conflict }
+  /api/v1/trips/{id}/scan-load:
+    post:
+      operationId: scanLoadTripPackage
+      summary: Scan a package QR onto a LOADING trip with capacity and hub guards
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trackingNumber]
+              properties:
+                trackingNumber: { type: string, example: PKG-1234 }
+      responses:
+        '200': { description: Package loaded or idempotent replay }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { description: Missing trip.load or origin hub access }
+        '409': { description: Not planned, duplicate, wrong hub, wrong route, missing weight, or vehicle overload }
+  /api/v1/resources/vehicles:
+    get:
+      operationId: listAvailableVehicles
+      summary: Xe kèm trạng thái khả dụng cho một khung giờ và Hub chất hàng
+      description: |
+        Backend chấm `state` (AVAILABLE, WAITING, BUSY, SCHEDULE_CONFLICT, WRONG_HUB, INACTIVE) và
+        `reasonCode` (VEHICLE_BUSY, SCHEDULE_CONFLICT, VEHICLE_WRONG_HUB, VEHICLE_INACTIVE…).
+        Frontend chỉ hiển thị, không tự suy đoán BUSY/AVAILABLE.
+        `mode=READY` chỉ trả tài nguyên thật sự rảnh; `mode=WAITING` cho phép tài nguyên đang bận
+        miễn là khung giờ không chồng lấn (khi đó `state=WAITING` kèm `blockingTrip`).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: hubId, in: query, required: false, schema: { type: string, format: uuid }, description: Hub chất hàng dự kiến }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time }, description: Giờ chất hàng dự kiến (bỏ trống = ngay bây giờ) }
+        - { name: estimatedMinutes, in: query, required: false, schema: { type: integer, minimum: 1 }, description: Thời lượng dự kiến, thường lấy từ route.estimatedMinutes }
+        - { name: mode, in: query, required: false, schema: { type: string, enum: [READY, WAITING], default: READY } }
+        - { name: search, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: 'Danh sách xe kèm state, reasonCode, blockingTrip, currentHubId, wrongHub và window' }
+        '403': { description: Missing trip.plan/trip.create/trip.read or hub access }
+  /api/v1/resources/drivers:
+    get:
+      operationId: listAvailableDrivers
+      summary: Tài xế kèm trạng thái khả dụng cho một khung giờ
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: hubId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: estimatedMinutes, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: mode, in: query, required: false, schema: { type: string, enum: [READY, WAITING], default: READY } }
+        - { name: search, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: 'Danh sách tài xế kèm state, reasonCode và blockingTrip' }
+        '403': { description: Missing trip.plan/trip.create/trip.read or hub access }
+  /api/v1/resources/check:
+    post:
+      operationId: checkTripResources
+      summary: Kiểm tra khả dụng trước khi tạo chuyến (dry run của đúng guard lúc lưu)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [originHubId]
+              properties:
+                vehicleId: { type: string, format: uuid }
+                driverId: { type: string, format: uuid }
+                originHubId: { type: string, format: uuid }
+                plannedDepartureAt: { type: string, format: date-time }
+                estimatedMinutes: { type: integer, minimum: 1 }
+                mode: { type: string, enum: [READY, WAITING], default: READY }
+                excludeTripId: { type: string, format: uuid, description: 'Bỏ qua chính chuyến này khi đổi xe/tài xế' }
+      responses:
+        '200': { description: 'ok/state/canStartNow/reasonCode/window + đánh giá của xe và tài xế' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/trips/route-preview:
+    get:
+      operationId: previewTripRoute
+      summary: Đường chạy dự kiến của lựa chọn chưa lưu (Route + Hub đi/đến) cho bản đồ xem trước
+      description: |
+        Dùng đúng cách cắt chặng, đúng routing provider và đúng cache như chuyến đã lưu, nên bản
+        xem trước và bản đồ chuyến không bao giờ vẽ hai đường khác nhau. `tripId`/`planVersion`
+        bằng null vì chuyến chưa tồn tại.
+        Chuyến chưa tạo thì chưa có manifest/scan, nên bản xem trước chỉ hiện Hub đi → Hub đến;
+        Hub trung gian của tuyến không tự động được thêm vào.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: routeId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: originHubId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: destinationHubId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'Kế hoạch chặng (geometry có thể null kèm unavailableReason)' }
+        '403': { description: Missing trip.plan/trip.create/trip.read or hub access }
+  /api/v1/trips/{id}/resource-availability:
+    get:
+      operationId: getTripResourceAvailability
+      summary: Trạng thái tài nguyên của một chuyến (xe/tài xế đang bận hay đã sẵn sàng)
+      description: |
+        Chuyến đã lập trong chế độ chờ có `resourceState=WAITING`; endpoint này tính lại tình hình
+        thực tế nên trả `resourcesReady`, `canStartLoading` và chuyến đang chặn (nếu có).
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: 'state, resourcesReady, canStartLoading, vehicle, driver, blockingTrip' }
+        '403': { description: Missing trip.read or hub access }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/trips/{id}/assignment:
+    patch:
+      operationId: assignTripResources
+      summary: Đổi xe và/hoặc tài xế của chuyến đang PLANNED (Backend kiểm tra lại xung đột)
+      description: |
+        Khóa hàng xe/tài xế trong transaction nên hai người điều phối không thể gán cùng tài nguyên
+        cho hai chuyến. Từ chối khi tài nguyên bận/trùng lịch (VEHICLE_BUSY, DRIVER_BUSY,
+        SCHEDULE_CONFLICT, VEHICLE_WRONG_HUB, VEHICLE_INACTIVE, DRIVER_INACTIVE) hoặc khi chuyến đã
+        qua trạng thái PLANNED (TRIP_NOT_EDITABLE).
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                vehicleId: { type: string, format: uuid }
+                driverId: { type: string, format: uuid }
+                mode: { type: string, enum: [READY, WAITING], default: READY }
+      responses:
+        '200': { description: 'Chuyến sau khi đổi tài nguyên (kèm resourceState mới)' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: 'Tài nguyên bận/trùng lịch hoặc chuyến không còn ở trạng thái PLANNED' }
+  /api/v1/trips/{id}/route-plan:
+    get:
+      operationId: getTripRoutePlan
+      summary: Tuyến đường bộ dự kiến của chuyến (Hub xuất phát → Hub trung gian → Hub đích)
+      description: |
+        Backend gọi dịch vụ routing OSRM (ENV `ROUTING_API_URL`, timeout `ROUTING_TIMEOUT_MS`) với
+        đúng các điểm dừng thuộc chặng xe đang chạy, và trả GeoJSON LineString cho MapLibre.
+        Điểm dừng của chuyến = Hub đi + Hub đến + **chỉ những Hub trung gian mà chuyến thực sự
+        ghé** (có manifest của chuyến tại Hub đó, hoặc có event LOADED/UNLOADED của chuyến tại Hub
+        đó). Chuyến A → B trên tuyến A → C → B vì vậy chỉ hiện A và B; C xuất hiện khi chuyến thật
+        sự bốc/dỡ hàng ở C. Tuyến là hành lang cố định của kiện, không phải danh sách điểm dừng
+        của mọi chuyến.
+        Kết quả được cache theo tuyến, danh sách điểm dừng và `planVersion`, nên một tọa độ GPS
+        không bao giờ kích hoạt gọi routing.
+        - Hub thiếu tọa độ: trả `geometry: null` kèm `unavailableReason` (không vẽ đường giả).
+        - Không đủ hai điểm khác nhau: trả `geometry: null` kèm `unavailableReason`.
+        - Routing lỗi/timeout: trả 502 `ROUTING_UNAVAILABLE`.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: 'Kế hoạch chặng với geometry GeoJSON (có thể null) và cached/provider' }
+        '403': { description: Missing trip.read/trip.position.read or hub access }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { description: Routing service không trả được tuyến (ROUTING_UNAVAILABLE) }
+  /api/v1/positions/fleet:
+    get:
+      operationId: listFleetPositions
+      summary: Fleet monitoring — every active trip in the operator hub scope with its newest position
+      description: |
+        Redis answers with the live fix and its liveness; the stored history is only read when the
+        cache is cold. `state` is computed by the Backend (NO_POSITION, MOVING, STOPPED,
+        SIGNAL_LOST) so the screen never guesses from client clocks. Coordinates are never invented.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string }, description: Plate number, trip number, driver or route code }
+        - { name: state, in: query, required: false, schema: { type: string, enum: [NO_POSITION, MOVING, STOPPED, SIGNAL_LOST] } }
+      responses:
+        '200': { description: Fleet rows with vehicle, driver, route, hubs, position and state }
+        '403': { description: Missing trip.position.read }
+  /api/v1/driver/trips:
+    get:
+      operationId: listMyDriverTrips
+      summary: Trips assigned to the signed-in driver profile ("Chuyến xe của tôi")
+      description: Requires trip.position.share only; the account must be linked to a driver profile through Driver.userId.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Assigned trips with vehicle, route, hubs and the sharing allowance }
+        '403': { description: Missing trip.position.share or the account is not linked to a driver }
+  /api/v1/trips/{id}/position-session:
+    post:
+      operationId: startTripPositionSharing
+      summary: Driver turns on GPS sharing for an active trip (explicit consent)
+      description: Creates the sharing session that every later position write must carry. Only active trips (LOADING, DEPARTED, ARRIVED) inside the driver hub scope can start sharing.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '201': { description: Sharing session created }
+        '403': { description: Missing trip.position.share or hub access }
+        '409': { description: Trip is not active }
+    delete:
+      operationId: stopTripPositionSharing
+      summary: Driver stops GPS sharing; the session stays stopped and never resumes on its own
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Sharing stopped }
+        '403': { description: Missing trip.position.share or hub access }
+  /api/v1/trips/{id}/position:
+    post:
+      operationId: recordTripPosition
+      summary: Record one driver GPS fix (50 m / 15 s floor, deduplicated)
+      description: |
+        Requires an active sharing session. The server refuses fixes with invalid coordinates, a
+        stale or future timestamp, or a timestamp older than the last accepted fix, and answers
+        `accepted: false` for repeated or too-frequent fixes. Every accepted fix is broadcast on the
+        `trip:position` Socket.IO event and stored in PostgreSQL only when the selective history
+        rule applies (first fix, or one per minute / kilometre). A repeated or too-frequent fix
+        (xe đang đứng yên) chỉ phát `trip:position:contact` / `fleet:position:contact` để báo phiên
+        còn sống, không di chuyển marker và không thêm dữ liệu lịch sử.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [latitude, longitude, recordedAt, sessionId]
+              properties:
+                latitude: { type: number, minimum: -90, maximum: 90 }
+                longitude: { type: number, minimum: -180, maximum: 180 }
+                accuracyM: { type: number, minimum: 0, maximum: 20000 }
+                speedKph: { type: number, minimum: 0, maximum: 400 }
+                headingDeg: { type: number, minimum: 0, maximum: 360 }
+                recordedAt: { type: string, format: date-time, description: Device time of the fix }
+                sessionId: { type: string, format: uuid }
+      responses:
+        '200': { description: Fix accepted, or ignored as duplicate / no significant move / too soon }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { description: Missing trip.position.share or hub access }
+        '409': { description: Sharing inactive, trip not active, stale, clock skew, or out-of-order fix }
+    get:
+      operationId: getTripPosition
+      summary: Latest known position of a trip plus the signal-lost flag (60 s)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Latest position (may be null) with signalLost and signalLostAfterMs }
+        '403': { description: Missing trip.position.read or hub access }
+  /api/v1/trips/{id}/positions:
+    get:
+      operationId: listTripPositions
+      summary: Selective GPS history of a trip inside the operator hub scope
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
+      responses:
+        '200': { description: Newest-first stored samples }
+        '403': { description: Missing trip.position.read or hub access }
+  /api/v1/trips/{id}/loading-session:
+    get:
+      operationId: getTripLoadingSession
+      summary: Mobile loading session for a LOADING trip with trip.load and origin hub access
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Trip, planned packages, and load summary for the mobile scanner }
+        '403': { description: Missing trip.load or origin hub access }
+        '409': { description: Trip is not LOADING }
+  /api/v1/trips/{id}/unloading-session:
+    get:
+      operationId: getTripUnloadingSession
+      summary: Mobile unloading session with trip.unload and destination hub access
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Trip, package manifest, and unload summary for the mobile scanner }
+        '403': { description: Missing trip.unload or destination hub access }
+        '409': { description: Trip has not arrived or unloading has not started }
+  /api/v1/trips/{id}/load-summary:
+    get:
+      operationId: getTripLoadSummary
+      summary: Plan/load counts, Decimal weights, and remaining vehicle payload
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Load summary }, '404': { $ref: '#/components/responses/NotFound' } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties: { email: { type: string, format: email }, password: { type: string, format: password } }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties: { refreshToken: { type: string } }
+    RoleInput:
+      type: object
+      properties: { code: { type: string }, name: { type: string }, description: { type: [string, 'null'] } }
+    CreateShipmentRequest:
+      type: object
+      required: [sender, recipient, originAddress, destinationAddress]
+      properties:
+        sender: { $ref: '#/components/schemas/CustomerReference' }
+        recipient: { $ref: '#/components/schemas/CustomerReference' }
+        originAddress: { type: string }
+        destinationAddress: { type: string }
+        declaredValue: { type: string, pattern: '^\d+(\.\d{1,2})?$' }
+    CreatePackageRequest:
+      type: object
+      properties:
+        description: { type: string }
+        assignedRouteId: { type: string, format: uuid }
+        currentHubId: { type: string, format: uuid }
+        warehouseLocationId: { type: string, format: uuid }
+        weightKg: { type: string, pattern: '^\d+(\.\d{1,3})?$' }
+        lengthCm: { type: string, pattern: '^\d+(\.\d{1,3})?$' }
+        widthCm: { type: string, pattern: '^\d+(\.\d{1,3})?$' }
+        heightCm: { type: string, pattern: '^\d+(\.\d{1,3})?$' }
+    Measurements:
+      type: object
+      minProperties: 1
+      properties:
+        weightKg: { type: string, pattern: '^\d+(\.\d{1,3})?$' }
+        lengthCm: { type: string, pattern: '^\d+(\.\d{1,3})?$' }
+        widthCm: { type: string, pattern: '^\d+(\.\d{1,3})?$' }
+        heightCm: { type: string, pattern: '^\d+(\.\d{1,3})?$' }
+    TrackingStatus:
+      type: object
+      required: [type, trackingNumber, status, updatedAt]
+      properties:
+        type: { type: string, enum: [SHIPMENT, PACKAGE] }
+        trackingNumber: { type: string }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        currentHub:
+          type: object
+          nullable: true
+          properties: { code: { type: string }, name: { type: string } }
+        shipment:
+          type: object
+          nullable: true
+          properties: { trackingNumber: { type: string }, status: { type: string } }
+        packageCount: { type: integer }
+        packageStatusCounts: { type: object, additionalProperties: { type: integer } }
+        packages:
+          type: array
+          items: { type: object }
+        timeline:
+          type: array
+          items: { type: object }
+    CustomerDetails:
+      type: object
+      required: [name, phone]
+      properties:
+        name: { type: string }
+        phone: { type: string }
+        email: { type: string, format: email }
+        address: { type: string, description: Legacy full address }
+        addressLine: { type: string, description: Street/house detail }
+        provinceCode: { type: string, description: Vietnam province code }
+        wardCode: { type: string, description: Vietnam ward code }
+        taxCode: { type: string }
+    CustomerReference:
+      oneOf:
+        - { type: string, format: uuid }
+        - { $ref: '#/components/schemas/CustomerDetails' }
+    CreateHubRequest:
+      type: object
+      required: [code, name, address]
+      description: |
+        Tọa độ kho là tùy chọn và luôn đi theo cặp: gửi cả latitude và longitude, hoặc không gửi
+        gì. Kho cũ chưa có tọa độ vẫn hoạt động bình thường ("Chưa cấu hình vị trí") và hệ thống
+        không tự gán tọa độ giả.
+      properties:
+        code: { type: string }
+        name: { type: string }
+        address: { type: string }
+        province: { type: string }
+        latitude: { type: string, pattern: '^-?\d+(\.\d{1,7})?$', description: 'Vĩ độ -90..90, tối đa 7 chữ số thập phân' }
+        longitude: { type: string, pattern: '^-?\d+(\.\d{1,7})?$', description: 'Kinh độ -180..180, tối đa 7 chữ số thập phân' }
+    CreateLocationRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    CreateVehicleRequest:
+      type: object
+      required: [plateNumber, type, ownership, maxPayloadKg]
+      properties:
+        plateNumber: { type: string }
+        type: { type: string, description: 'Kiểu xe, ví dụ "Truck 5 tấn"' }
+        ownership: { type: string, enum: [COMPANY, EXTERNAL], description: 'COMPANY = xe công ty, EXTERNAL = xe ngoài' }
+        maxPayloadKg: { type: string, pattern: '^\\d+(\\.\\d{1,3})?$' }
+    CreateDriverRequest:
+      type: object
+      required: [code, fullName]
+      properties:
+        code: { type: string }
+        fullName: { type: string }
+        phone: { type: string }
+        licenseNumber: { type: string }
+        userId: { type: string, format: uuid, description: 'Tài khoản đăng nhập gắn với tài xế (phải đang ACTIVE và chưa gắn tài xế khác)' }
+    CreateRouteRequest:
+      type: object
+      required: [code, name, originHubId, destinationHubId]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        originHubId: { type: string, format: uuid }
+        destinationHubId: { type: string, format: uuid }
+        distanceKm: { type: string }
+        estimatedMinutes: { type: integer }
+        stops:
+          type: array
+          items:
+            type: object
+            required: [hubId, sequence]
+            properties:
+              hubId: { type: string, format: uuid }
+              sequence: { type: integer }
+              plannedMinutes: { type: integer }
+    CreateTripRequest:
+      type: object
+      required: [routeId, vehicleId, driverId]
+      description: |
+        Tài nguyên được kiểm tra trong cùng transaction với việc tạo chuyến, có khóa hàng xe/tài xế.
+        `resourceMode=READY` từ chối xe/tài xế đang bận hoặc trùng lịch (409 VEHICLE_BUSY,
+        DRIVER_BUSY, SCHEDULE_CONFLICT, VEHICLE_WRONG_HUB, VEHICLE_INACTIVE, DRIVER_INACTIVE).
+        `resourceMode=WAITING` cho phép lập chuyến chờ sau chuyến đang bận (Trip.resourceState=WAITING)
+        nhưng vẫn từ chối hai cam kết chồng lấn (SCHEDULE_CONFLICT).
+      properties:
+        routeId: { type: string, format: uuid }
+        vehicleId: { type: string, format: uuid }
+        driverId: { type: string, format: uuid }
+        originHubId: { type: string, format: uuid }
+        destinationHubId: { type: string, format: uuid }
+        plannedDepartureAt: { type: string, format: date-time }
+        packageIds: { type: array, items: { type: string, format: uuid } }
+        resourceMode: { type: string, enum: [READY, WAITING], default: READY }
+    Error:
+      type: object
+      required: [error, requestId]
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string } } }, requestId: { type: string, format: uuid } }
+  responses:
+    Unauthorized: { description: Authentication required or invalid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Forbidden: { description: Permission denied, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: Resource not found, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    ValidationError: { description: Request validation failed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }

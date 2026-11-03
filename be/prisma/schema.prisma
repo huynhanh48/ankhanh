@@ -1,0 +1,633 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+  DISABLED
+}
+enum PackageStatus {
+  CREATED
+  RECEIVED
+  AT_HUB
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  RETURNED
+  LOST
+  DAMAGED
+  CANCELLED
+}
+enum ShipmentStatus {
+  DRAFT
+  CONFIRMED
+  PICKED_UP
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+enum TripStatus {
+  DRAFT
+  PLANNED
+  LOADING
+  DEPARTED
+  ARRIVED
+  CLOSED
+  CANCELLED
+}
+/// Whether a trip can start with the resources it owns, or is queued behind a busy vehicle/driver.
+enum TripResourceState {
+  READY
+  WAITING
+}
+
+enum ManifestStatus {
+  DRAFT
+  SEALED
+  DISPATCHED
+  RECEIVED
+  VOID
+}
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+enum PaymentStatus {
+  PENDING
+  PARTIALLY_PAID
+  PAID
+  VOID
+  REFUNDED
+}
+enum EventType {
+  CREATED
+  RECEIVED
+  MEASURED
+  SCANNED
+  LOADED
+  UNLOADED
+  DEPARTED
+  ARRIVED
+  DELIVERED
+  EXCEPTION
+}
+
+enum TripPackageStatus {
+  PLANNED
+  LOADED
+  UNLOADED
+}
+
+enum PublicInquiryType {
+  QUOTE
+  CONSULTATION
+  CONTACT
+}
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  email String @unique @db.Citext
+  passwordHash String? @map("password_hash")
+  fullName String @map("full_name") @db.VarChar(255)
+  phone String? @db.VarChar(32)
+  status UserStatus @default(INVITED)
+  lastLoginAt DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  roles UserRole[]
+  hubAccess UserHubAccess[]
+  refreshTokens RefreshToken[]
+  auditLogs AuditLog[] @relation("AuditActor")
+  approvals TripDepartureApproval[] @relation("ApprovalRequester")
+  approvalDecisions TripDepartureApproval[] @relation("ApprovalDecider")
+  loadedTripPackages TripPackage[] @relation("TripPackageLoader")
+  sharedTripPositions TripPosition[] @relation("TripPositionSharer")
+  driverProfile Driver? @relation("DriverAccount")
+  @@map("users")
+}
+
+model Role {
+  id String @id @default(uuid()) @db.Uuid
+  code String @unique @db.VarChar(64)
+  name String @db.VarChar(128)
+  description String?
+  isSystem Boolean @default(false) @map("is_system")
+  isActive Boolean @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  userRoles UserRole[]
+  permissions RolePermission[]
+  @@map("roles")
+}
+
+model Permission {
+  id String @id @default(uuid()) @db.Uuid
+  code String @unique @db.VarChar(128)
+  name String @db.VarChar(128)
+  description String?
+  roles RolePermission[]
+  @@map("permissions")
+}
+
+model UserRole {
+  userId String @map("user_id") @db.Uuid
+  roleId String @map("role_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model RefreshToken {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  tokenHash String @unique @map("token_hash")
+  familyId String @map("family_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  replacedById String? @unique @map("replaced_by_id") @db.Uuid
+  ipAddress String? @map("ip_address") @db.Inet
+  userAgent String? @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy RefreshToken? @relation("TokenRotation", fields: [replacedById], references: [id])
+  replaces RefreshToken? @relation("TokenRotation")
+  @@index([userId, familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model Hub {
+  id String @id @default(uuid()) @db.Uuid
+  code String @unique @db.VarChar(64)
+  name String @db.VarChar(255)
+  address String @db.VarChar(500)
+  province String? @db.VarChar(128)
+  latitude Decimal? @db.Decimal(10,7)
+  longitude Decimal? @db.Decimal(10,7)
+  isActive Boolean @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  warehouseLocations WarehouseLocation[]
+  userAccess UserHubAccess[]
+  packageCurrentLocations Package[] @relation("PackageCurrentHub")
+  packageEvents PackageEvent[]
+  routeOrigins Route[] @relation("RouteOrigin")
+  routeDestinations Route[] @relation("RouteDestination")
+  routeStops RouteStop[]
+  tripOrigins Trip[] @relation("TripOrigin")
+  tripDestinations Trip[] @relation("TripDestination")
+  vehicles Vehicle[] @relation("VehicleCurrentHub")
+  manifests Manifest[]
+  @@map("hubs")
+}
+
+model UserHubAccess {
+  userId String @map("user_id") @db.Uuid
+  hubId String @map("hub_id") @db.Uuid
+  isActive Boolean @default(true) @map("is_active")
+  grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hub Hub @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  @@id([userId, hubId])
+  @@index([hubId, isActive])
+  @@map("user_hub_access")
+}
+
+model WarehouseLocation {
+  id String @id @default(uuid()) @db.Uuid
+  hubId String @map("hub_id") @db.Uuid
+  code String @db.VarChar(64)
+  name String? @db.VarChar(255)
+  isActive Boolean @default(true) @map("is_active")
+  hub Hub @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  packageLocations PackageLocation[]
+  @@unique([hubId, code])
+  @@map("warehouse_locations")
+}
+
+model Customer {
+  id String @id @default(uuid()) @db.Uuid
+  code String @unique @db.VarChar(64)
+  name String @db.VarChar(255)
+  phone String @db.VarChar(32)
+  email String? @db.Citext
+  address String? @db.VarChar(500)
+  provinceCode String? @map("province_code") @db.VarChar(20)
+  provinceName String? @map("province_name") @db.VarChar(255)
+  wardCode String? @map("ward_code") @db.VarChar(20)
+  wardName String? @map("ward_name") @db.VarChar(255)
+  taxCode String? @map("tax_code") @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  senderShipments Shipment[] @relation("ShipmentSender")
+  recipientShipments Shipment[] @relation("ShipmentRecipient")
+  @@index([provinceCode, wardCode])
+  @@map("customers")
+}
+
+model Shipment {
+  id String @id @default(uuid()) @db.Uuid
+  trackingNumber String @unique @map("tracking_number") @db.VarChar(64)
+  senderId String @map("sender_id") @db.Uuid
+  recipientId String @map("recipient_id") @db.Uuid
+  originAddress String @map("origin_address") @db.VarChar(500)
+  destinationAddress String @map("destination_address") @db.VarChar(500)
+  status ShipmentStatus @default(DRAFT)
+  declaredValue Decimal @default(0) @map("declared_value") @db.Decimal(18,2)
+  notes String?
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sender Customer @relation("ShipmentSender", fields: [senderId], references: [id])
+  recipient Customer @relation("ShipmentRecipient", fields: [recipientId], references: [id])
+  packages Package[]
+  freightCharges FreightCharge[]
+  statusUpdates ShipmentStatusUpdate[]
+  @@index([status])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("shipments")
+}
+
+model ShipmentStatusUpdate {
+  id String @id @default(uuid()) @db.Uuid
+  shipmentId String @map("shipment_id") @db.Uuid
+  label String @db.VarChar(128)
+  description String? @db.VarChar(500)
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  @@index([shipmentId, deletedAt, occurredAt])
+  @@map("shipment_status_updates")
+}
+
+model Package {
+  id String @id @default(uuid()) @db.Uuid
+  shipmentId String @map("shipment_id") @db.Uuid
+  trackingNumber String @unique @map("tracking_number") @db.VarChar(64)
+  currentHubId String? @map("current_hub_id") @db.Uuid
+  currentTripId String? @map("current_trip_id") @db.Uuid
+  assignedRouteId String? @map("assigned_route_id") @db.Uuid
+  status PackageStatus @default(CREATED)
+  weightKg Decimal? @map("weight_kg") @db.Decimal(12,3)
+  lengthCm Decimal? @map("length_cm") @db.Decimal(12,2)
+  widthCm Decimal? @map("width_cm") @db.Decimal(12,2)
+  heightCm Decimal? @map("height_cm") @db.Decimal(12,2)
+  description String?
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  currentHub Hub? @relation("PackageCurrentHub", fields: [currentHubId], references: [id], onDelete: SetNull)
+  currentTrip Trip? @relation("PackageCurrentTrip", fields: [currentTripId], references: [id], onDelete: SetNull)
+  assignedRoute Route? @relation("PackageAssignedRoute", fields: [assignedRouteId], references: [id], onDelete: Restrict)
+  locations PackageLocation[]
+  events PackageEvent[]
+  tripPackages TripPackage[]
+  manifestItems ManifestItem[]
+  @@index([shipmentId])
+  @@index([currentHubId, status])
+  @@index([currentTripId, status])
+  @@index([assignedRouteId])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("packages")
+}
+
+model PackageLocation {
+  id String @id @default(uuid()) @db.Uuid
+  packageId String @map("package_id") @db.Uuid
+  warehouseLocationId String @map("warehouse_location_id") @db.Uuid
+  isCurrent Boolean @default(true) @map("is_current")
+  storedAt DateTime @default(now()) @map("stored_at") @db.Timestamptz(6)
+  removedAt DateTime? @map("removed_at") @db.Timestamptz(6)
+  package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  warehouseLocation WarehouseLocation @relation(fields: [warehouseLocationId], references: [id])
+  @@index([packageId, isCurrent])
+  @@index([warehouseLocationId, isCurrent])
+  @@map("package_locations")
+}
+
+model PackageEvent {
+  id String @id @default(uuid()) @db.Uuid
+  packageId String @map("package_id") @db.Uuid
+  hubId String? @map("hub_id") @db.Uuid
+  tripId String? @map("trip_id") @db.Uuid
+  eventType EventType @map("event_type")
+  status PackageStatus
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  note String?
+  latitude Decimal? @db.Decimal(10,7)
+  longitude Decimal? @db.Decimal(10,7)
+  metadata Json?
+  package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  hub Hub? @relation(fields: [hubId], references: [id], onDelete: SetNull)
+  trip Trip? @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  @@index([packageId, occurredAt])
+  @@map("package_events")
+}
+
+model Route {
+  id String @id @default(uuid()) @db.Uuid
+  code String @unique @db.VarChar(64)
+  name String @db.VarChar(255)
+  originHubId String @map("origin_hub_id") @db.Uuid
+  destinationHubId String @map("destination_hub_id") @db.Uuid
+  distanceKm Decimal? @map("distance_km") @db.Decimal(12,2)
+  estimatedMinutes Int? @map("estimated_minutes")
+  isActive Boolean @default(true) @map("is_active")
+  originHub Hub @relation("RouteOrigin", fields: [originHubId], references: [id])
+  destinationHub Hub @relation("RouteDestination", fields: [destinationHubId], references: [id])
+  stops RouteStop[]
+  trips Trip[]
+  assignedPackages Package[] @relation("PackageAssignedRoute")
+  @@map("routes")
+}
+
+model RouteStop {
+  id String @id @default(uuid()) @db.Uuid
+  routeId String @map("route_id") @db.Uuid
+  hubId String @map("hub_id") @db.Uuid
+  sequence Int
+  plannedMinutes Int? @map("planned_minutes")
+  route Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  hub Hub @relation(fields: [hubId], references: [id])
+  @@unique([routeId, sequence])
+  @@unique([routeId, hubId])
+  @@map("route_stops")
+}
+
+/// Company fleet versus subcontracted (external) trucks.
+enum VehicleOwnership {
+  COMPANY
+  EXTERNAL
+}
+
+model Vehicle {
+  id String @id @default(uuid()) @db.Uuid
+  plateNumber String @unique @map("plate_number") @db.VarChar(32)
+  type String @db.VarChar(64)
+  ownership VehicleOwnership @default(COMPANY)
+  maxPayloadKg Decimal @map("max_payload_kg") @db.Decimal(12,3)
+  isActive Boolean @default(true) @map("is_active")
+  /// Where the truck is now. A truck moves between hubs while empty, so its position is stored
+  /// instead of being guessed from the last trip.
+  currentHubId String? @map("current_hub_id") @db.Uuid
+  currentHub Hub? @relation("VehicleCurrentHub", fields: [currentHubId], references: [id], onDelete: SetNull)
+  trips Trip[]
+  @@index([currentHubId])
+  @@map("vehicles")
+}
+
+model Driver {
+  id String @id @default(uuid()) @db.Uuid
+  code String @unique @db.VarChar(64)
+  fullName String @map("full_name") @db.VarChar(255)
+  phone String? @db.VarChar(32)
+  licenseNumber String? @unique @map("license_number") @db.VarChar(64)
+  /// Login account of this driver, when the driver uses the mobile pages. One account, one driver.
+  userId String? @unique @map("user_id") @db.Uuid
+  isActive Boolean @default(true) @map("is_active")
+  trips Trip[]
+  user User? @relation("DriverAccount", fields: [userId], references: [id], onDelete: SetNull)
+  @@map("drivers")
+}
+
+model Trip {
+  id String @id @default(uuid()) @db.Uuid
+  routeId String @map("route_id") @db.Uuid
+  vehicleId String? @map("vehicle_id") @db.Uuid
+  driverId String? @map("driver_id") @db.Uuid
+  originHubId String @map("origin_hub_id") @db.Uuid
+  destinationHubId String @map("destination_hub_id") @db.Uuid
+  tripNumber String @unique @map("trip_number") @db.VarChar(64)
+  status TripStatus @default(DRAFT)
+  planVersion Int @default(1) @map("plan_version")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  plannedDepartureAt DateTime? @map("planned_departure_at") @db.Timestamptz(6)
+  departedAt DateTime? @map("departed_at") @db.Timestamptz(6)
+  arrivedAt DateTime? @map("arrived_at") @db.Timestamptz(6)
+  unloadingStartedAt DateTime? @map("unloading_started_at") @db.Timestamptz(6)
+  unloadingCompletedAt DateTime? @map("unloading_completed_at") @db.Timestamptz(6)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(6)
+  /// READY: the assigned vehicle/driver are free for this trip. WAITING: a committed earlier trip
+  /// still owns them; Loading and departure are refused until the service recomputes READY.
+  resourceState TripResourceState @default(READY) @map("resource_state")
+  /// Archived trips are finished work moved out of the working list. Nothing is deleted, the row
+  /// keeps its packages, documents and history, and it can be restored at any time.
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  route Route @relation(fields: [routeId], references: [id])
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  driver Driver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  originHub Hub @relation("TripOrigin", fields: [originHubId], references: [id])
+  destinationHub Hub @relation("TripDestination", fields: [destinationHubId], references: [id])
+  packages TripPackage[]
+  currentPackages Package[] @relation("PackageCurrentTrip")
+  events TripEvent[]
+  approvals TripDepartureApproval[]
+  manifests Manifest[]
+  packageEvents PackageEvent[]
+  positions TripPosition[]
+  @@index([status, plannedDepartureAt])
+  @@index([vehicleId, status])
+  @@index([driverId, status])
+  @@index([archivedAt])
+  @@map("trips")
+}
+
+model TripPackage {
+  tripId String @map("trip_id") @db.Uuid
+  packageId String @map("package_id") @db.Uuid
+  status TripPackageStatus @default(PLANNED)
+  plannedAt DateTime @default(now()) @map("planned_at") @db.Timestamptz(6)
+  loadedById String? @map("loaded_by_id") @db.Uuid
+  loadedAt DateTime? @map("loaded_at") @db.Timestamptz(6)
+  unloadedAt DateTime? @map("unloaded_at") @db.Timestamptz(6)
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  package Package @relation(fields: [packageId], references: [id])
+  loadedBy User? @relation("TripPackageLoader", fields: [loadedById], references: [id], onDelete: SetNull)
+  @@id([tripId, packageId])
+  @@index([packageId, status])
+  @@map("trip_packages")
+}
+
+model TripEvent {
+  id String @id @default(uuid()) @db.Uuid
+  tripId String @map("trip_id") @db.Uuid
+  eventType EventType @map("event_type")
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  note String?
+  latitude Decimal? @db.Decimal(10,7)
+  longitude Decimal? @db.Decimal(10,7)
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  @@index([tripId, occurredAt])
+  @@map("trip_events")
+}
+
+/// Driver-shared GPS samples, written selectively (see trip-position.rules.ts).
+/// `recorded_at` is device time and stays unique per trip, so a replayed or duplicated
+/// sample cannot be stored twice; `received_at` is server time and survives a wrong device clock.
+model TripPosition {
+  id String @id @default(uuid()) @db.Uuid
+  tripId String @map("trip_id") @db.Uuid
+  sharedById String? @map("shared_by_id") @db.Uuid
+  recordedAt DateTime @map("recorded_at") @db.Timestamptz(6)
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+  latitude Decimal @db.Decimal(10, 7)
+  longitude Decimal @db.Decimal(10, 7)
+  accuracyM Decimal? @map("accuracy_m") @db.Decimal(8, 2)
+  speedKph Decimal? @map("speed_kph") @db.Decimal(6, 2)
+  headingDeg Decimal? @map("heading_deg") @db.Decimal(6, 2)
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  sharedBy User? @relation("TripPositionSharer", fields: [sharedById], references: [id], onDelete: SetNull)
+  @@unique([tripId, recordedAt])
+  @@map("trip_positions")
+}
+
+model Manifest {
+  id String @id @default(uuid()) @db.Uuid
+  hubId String @map("hub_id") @db.Uuid
+  tripId String @map("trip_id") @db.Uuid
+  manifestNumber String @unique @map("manifest_number") @db.VarChar(64)
+  status ManifestStatus @default(DRAFT)
+  sealedAt DateTime? @map("sealed_at") @db.Timestamptz(6)
+  receivedAt DateTime? @map("received_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  hub Hub @relation(fields: [hubId], references: [id])
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  items ManifestItem[]
+  @@index([tripId, status])
+  @@map("manifests")
+}
+
+model ManifestItem {
+  manifestId String @map("manifest_id") @db.Uuid
+  packageId String @map("package_id") @db.Uuid
+  sequence Int
+  manifest Manifest @relation(fields: [manifestId], references: [id], onDelete: Cascade)
+  package Package @relation(fields: [packageId], references: [id])
+  @@id([manifestId, packageId])
+  @@unique([manifestId, sequence])
+  @@map("manifest_items")
+}
+
+model TripDepartureApproval {
+  id String @id @default(uuid()) @db.Uuid
+  tripId String @map("trip_id") @db.Uuid
+  requestedById String @map("requested_by_id") @db.Uuid
+  decidedById String? @map("decided_by_id") @db.Uuid
+  status ApprovalStatus @default(PENDING)
+  planVersion Int @default(1) @map("plan_version")
+  plannedCount Int @default(0) @map("planned_count")
+  loadedCount Int @default(0) @map("loaded_count")
+  missingPackageSnapshot Json? @map("missing_package_snapshot")
+  reason String?
+  requestedAt DateTime @default(now()) @map("requested_at") @db.Timestamptz(6)
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(6)
+  comment String?
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  requestedBy User @relation("ApprovalRequester", fields: [requestedById], references: [id])
+  decidedBy User? @relation("ApprovalDecider", fields: [decidedById], references: [id])
+  @@index([status])
+  @@index([tripId, planVersion])
+  @@map("trip_departure_approvals")
+}
+
+model FreightCharge {
+  id String @id @default(uuid()) @db.Uuid
+  shipmentId String @map("shipment_id") @db.Uuid
+  code String @db.VarChar(64)
+  description String? @db.VarChar(255)
+  amount Decimal @db.Decimal(18,2)
+  currency String @default("VND") @db.Char(3)
+  status PaymentStatus @default(PENDING)
+  dueAt DateTime? @map("due_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  payments FreightPayment[]
+  @@unique([shipmentId, code])
+  @@index([createdAt])
+  @@index([status, dueAt])
+  @@map("freight_charges")
+}
+
+model FreightPayment {
+  id String @id @default(uuid()) @db.Uuid
+  freightChargeId String @map("freight_charge_id") @db.Uuid
+  amount Decimal @db.Decimal(18,2)
+  method String @db.VarChar(64)
+  reference String? @db.VarChar(128)
+  paidAt DateTime @default(now()) @map("paid_at") @db.Timestamptz(6)
+  metadata Json?
+  freightCharge FreightCharge @relation(fields: [freightChargeId], references: [id], onDelete: Cascade)
+  @@index([freightChargeId, paidAt])
+  @@map("freight_payments")
+}
+
+model IdempotencyKey {
+  id String @id @default(uuid()) @db.Uuid
+  key String @unique @db.VarChar(255)
+  requestHash String @map("request_hash") @db.VarChar(128)
+  statusCode Int? @map("status_code")
+  responseBody Json? @map("response_body")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+model AuditLog {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String? @map("actor_id") @db.Uuid
+  action String @db.VarChar(128)
+  entityType String @map("entity_type") @db.VarChar(128)
+  entityId String? @map("entity_id") @db.Uuid
+  before Json?
+  after Json?
+  metadata Json?
+  ipAddress String? @map("ip_address") @db.Inet
+  userAgent String? @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}
+
+model PublicInquiry {
+  id String @id @default(uuid()) @db.Uuid
+  type PublicInquiryType
+  contactName String @map("contact_name") @db.VarChar(255)
+  phone String @db.VarChar(32)
+  email String? @db.VarChar(255)
+  companyName String? @map("company_name") @db.VarChar(255)
+  serviceType String? @map("service_type") @db.VarChar(80)
+  origin String? @db.VarChar(255)
+  destination String? @db.VarChar(255)
+  weightKg Decimal? @map("weight_kg") @db.Decimal(12,3)
+  notes String? @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([type, createdAt])
+  @@map("public_inquiries")
+}

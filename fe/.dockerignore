@@ -1,0 +1,13 @@
+node_modules
+dist
+.git
+.turbopack
+.vitest
+.cache
+coverage
+src/.umi
+src/.umi-production
+.env
+.env.*
+!.env.example
+*.log

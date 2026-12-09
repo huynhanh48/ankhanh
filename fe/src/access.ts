@@ -26,9 +26,11 @@ export default function access(
       hasPermission('wms.hub.read') || hasPermission('wms.hub.create'),
     canReadUsers: hasPermission('iam.user.read'),
     canReadAudit: hasPermission('iam.audit.read'),
+    canCreateInquiries: hasPermission('inquiry.create'),
+    canUpdateInquiries: hasPermission('inquiry.update'),
+    canDeleteInquiries: hasPermission('inquiry.delete'),
     canReadInquiries: hasPermission('inquiry.read'),
-    canLoadTrips:
-      hasPermission('trip.load') || hasPermission('trip.unload'),
+    canLoadTrips: hasPermission('trip.load') || hasPermission('trip.unload'),
     canMonitorGps: hasPermission('trip.position.read'),
     canShareTripPosition:
       hasPermission('trip.position.share') ||

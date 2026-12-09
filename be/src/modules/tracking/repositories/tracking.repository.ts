@@ -1,6 +1,10 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 
 const trackedPackageSelect = {
+  volumeCbm: true,
+  lengthCm: true,
+  widthCm: true,
+  heightCm: true,
   trackingNumber: true,
   status: true,
   updatedAt: true,

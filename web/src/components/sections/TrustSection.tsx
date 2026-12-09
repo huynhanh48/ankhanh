@@ -131,7 +131,7 @@ export function TrustSection() {
                 },
                 {
                   title: 'Ký nhận điện tử e-POD kèm ảnh hiện trường',
-                  desc: 'Minh bạch dữ liệu giao nhận, đối soát dòng tiền thu hộ COD chuẩn xác trong ngày.',
+                  desc: 'Minh bạch dữ liệu giao nhận, cập nhật chứng từ điện tử sau bàn giao.',
                 },
               ].map((item, idx) => (
                 <div

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { serviceDetailsData } from '../../data/serviceDetails';
 import { Icon } from '../ui/Icon';
+import { logisticsApi } from '../../services/api';
 
 interface ServiceDetailPageProps {
   serviceId: string;
@@ -17,19 +18,34 @@ export function ServiceDetailPage({
   onOpenConsultation,
   onOpenPricingTool
 }: ServiceDetailPageProps) {
-  const service = serviceDetailsData[serviceId] || serviceDetailsData['ftl-ltl'] || serviceDetailsData.express;
+  const service = serviceDetailsData[serviceId] || serviceDetailsData['ftl-ltl'];
   const [phone, setPhone] = useState('');
   const [consultSubmitted, setConsultSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
-  const handlePhoneSubmit = (e: React.FormEvent) => {
+  const handlePhoneSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!phone.trim()) return;
-    setConsultSubmitted(true);
-    setTimeout(() => {
+    if (!phone.trim() || submitting) return;
+    setSubmitting(true);
+    setConsultSubmitted(false);
+    setSubmitError('');
+    try {
+      await logisticsApi.createInquiry({
+        type: 'CONSULTATION',
+        contactName: 'Khách yêu cầu gọi lại',
+        phone: phone.trim(),
+        serviceType: service.id,
+        notes: `Yêu cầu tư vấn dịch vụ: ${service.name}`,
+      });
+      setConsultSubmitted(true);
       setPhone('');
-      setConsultSubmitted(false);
-    }, 4000);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Không thể gửi yêu cầu tư vấn.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const toggleFaq = (idx: number) => {
@@ -252,7 +268,7 @@ export function ServiceDetailPage({
             Nhận tư vấn giải pháp {service.name.split('-')[0].trim()} miễn phí
           </h3>
           <p className="text-slate-400 text-sm mb-6 max-w-xl mx-auto">
-            Để lại số điện thoại, chuyên viên kinh doanh sẽ liên hệ hỗ trợ bạn trong 15 phút.
+            Để lại số điện thoại, chuyên viên kinh doanh sẽ liên hệ hỗ trợ bạn.
           </p>
 
           <form className="max-w-md mx-auto" onSubmit={handlePhoneSubmit}>
@@ -267,11 +283,13 @@ export function ServiceDetailPage({
               />
               <button
                 type="submit"
+                disabled={submitting}
                 className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition shadow-lg cursor-pointer flex-shrink-0"
               >
                 Đăng ký tư vấn
               </button>
             </div>
+            {submitError && <p role="alert" className="text-red-300 text-xs mt-3">{submitError}</p>}
             {consultSubmitted && (
               <p className="text-emerald-400 text-xs mt-3">
                 ✓ Cảm ơn bạn! Chuyên viên An Khánh Logistics sẽ liên hệ với bạn trong ít phút.

@@ -26,6 +26,7 @@ interface BackendTrackingResult {
   status: string;
   statusUpdates?: BackendTrackingEvent[];
   packageCount?: number;
+  cargoDetails?: { packageCount: number; volumeCbm: string | null };
   packages?: Array<{ currentHub?: { code: string; name: string } | null }>;
   currentHub?: { code: string; name: string } | null;
   timeline?: BackendTrackingEvent[];
@@ -105,7 +106,7 @@ function mapTrackingResult(response: BackendTrackingResult): TrackingResult {
     currentLocation,
     origin: {},
     destination: {},
-    cargoDetails: response.packageCount === undefined
+    cargoDetails: response.cargoDetails ? { packageCount: response.cargoDetails.packageCount, volumeCbm: response.cargoDetails.volumeCbm } : response.packageCount === undefined
       ? undefined
       : { packageCount: response.packageCount },
     milestones,

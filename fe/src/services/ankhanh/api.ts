@@ -107,6 +107,8 @@ export type Package = {
   lengthCm?: string | null;
   widthCm?: string | null;
   heightCm?: string | null;
+  volumeCbm?: string | null;
+  effectiveVolumeCbm?: string | null;
   description?: string | null;
   currentHubId?: string | null;
   currentHub?: Hub | null;
@@ -984,6 +986,7 @@ export const createPackage = async (
     lengthCm?: string;
     widthCm?: string;
     heightCm?: string;
+    volumeCbm?: string | null;
   },
 ): Promise<Package> => {
   const response = await apiRequest<{ data: Package }>(
@@ -1027,6 +1030,7 @@ export const updatePackage = async (
     lengthCm?: string;
     widthCm?: string;
     heightCm?: string;
+    volumeCbm?: string | null;
   },
 ): Promise<Package> => {
   const response = await apiRequest<{ data: Package }>(
@@ -1091,6 +1095,7 @@ export const updatePackageMeasurements = async (
     lengthCm?: string;
     widthCm?: string;
     heightCm?: string;
+    volumeCbm?: string | null;
   },
 ): Promise<Package> => {
   const response = await apiRequest<{ data: Package }>(
@@ -2568,4 +2573,28 @@ export const getPublicInquiries = async (
     };
   }>(`/inquiries${qs ? `?${qs}` : ''}`);
   return response.data;
+};
+
+/** Exports every matching package, not just the current page. */
+export const fetchPackagesExcel = (params: Record<string, string | number | undefined> = {}, ids?: string[]): Promise<Blob> => {
+  const query = new URLSearchParams();
+  setQuery(query, params);
+  return apiRequest<Blob>(`/reports/packages.xlsx?${query.toString()}`, { responseType: 'blob', ...(ids?.length ? { method: 'POST', data: { ids } } : {}) });
+};
+export const fetchTripExcel = (id: string): Promise<Blob> =>
+  apiRequest<Blob>(`/reports/trips/${encodeURIComponent(id)}.xlsx`, { responseType: 'blob' });
+
+export type PublicInquiryInput = {
+  type: PublicInquiryItem['type']; contactName: string; phone: string; email?: string;
+  companyName?: string; serviceType?: string; origin?: string; destination?: string;
+  weightKg?: string; volumeCbm?: string; packageCount?: number; notes?: string;
+};
+export const getPublicInquiry = async (id: string): Promise<PublicInquiryItem> =>
+  (await apiRequest<{ data: PublicInquiryItem }>(`/inquiries/${encodeURIComponent(id)}`)).data;
+export const createAdminInquiry = async (data: PublicInquiryInput): Promise<{ requestId: string }> =>
+  (await apiRequest<{ data: { requestId: string } }>('/admin/inquiries', { method: 'POST', data })).data;
+export const updatePublicInquiry = async (id: string, data: PublicInquiryInput): Promise<PublicInquiryItem> =>
+  (await apiRequest<{ data: PublicInquiryItem }>(`/inquiries/${encodeURIComponent(id)}`, { method: 'PUT', data })).data;
+export const deletePublicInquiry = async (id: string): Promise<void> => {
+  await apiRequest(`/inquiries/${encodeURIComponent(id)}`, { method: 'DELETE' });
 };

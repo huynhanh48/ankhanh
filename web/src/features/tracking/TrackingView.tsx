@@ -188,7 +188,7 @@ export function TrackingView({ initialCode = '' }: TrackingViewProps) {
                   </div>
                   <div>
                     <small>Thể tích đóng gói</small>
-                    <strong>{result.cargoDetails.volumeCbm || 0} CBM ({result.cargoDetails.packageCount || 1} kiện)</strong>
+                    <strong>{result.cargoDetails.volumeCbm ?? 'Chưa có'} m³ ({result.cargoDetails.packageCount ?? 1} kiện)</strong>
                   </div>
                 </>
               )}

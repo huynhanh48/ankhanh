@@ -13,30 +13,13 @@ export interface ServiceSolution {
 
 export const solutions: ServiceSolution[] = [
   {
-    id: 'express',
-    code: 'EXPRESS',
-    icon: 'package',
-    title: 'Express - Chuyển phát nhanh Toàn quốc (<20kg)',
-    subtitle: 'Lấy hàng tận nơi, giao hàng tận tay khắp 63 tỉnh thành',
-    badge: 'Phổ biến nhất',
-    description: 'Dịch vụ Express giao nhận tận nơi cho các sản phẩm có trọng lượng <20kg toàn quốc. Giao hàng nội thành chỉ 2h - 6h, liên tỉnh từ 12h - 24h.',
-    features: [
-      'Giao hàng nhanh đúng giờ, tối ưu tỷ lệ giao thành công',
-      'Miễn phí thu hộ COD, đối soát tiền linh hoạt đa kênh',
-      'Hỗ trợ giao lại miễn phí lên tới 3 lần',
-      'Theo dõi lộ trình xe và trạng thái đơn hàng thời gian thực'
-    ],
-    sla: 'Nội thành 2h-6h • Liên tỉnh 12h-24h',
-    image: '/img/services/transport.webp'
-  },
-  {
     id: 'bbs',
     code: 'BBS',
     icon: 'truck',
-    title: 'BBS - Chuyển phát Hàng nặng & Cồng kềnh (>20kg)',
+    title: 'BBS - Chuyển phát Hàng nặng & Cồng kềnh (>100kg)',
     subtitle: 'Đội xe chuyên dụng nâng hạ thủy lực - Vận chuyển hàng lô & máy móc',
     badge: 'Giải pháp Doanh nghiệp',
-    description: 'Chuyên biệt cho hàng cồng kềnh, máy móc, nội thất, vật tư nông nghiệp & công nghiệp từ 20kg đến 5 tấn với quy trình bốc xếp an toàn chuẩn mực.',
+    description: 'Chuyên biệt cho hàng cồng kềnh, máy móc, nội thất, vật tư nông nghiệp & công nghiệp trên 100kg với quy trình bốc xếp an toàn chuẩn mực.',
     features: [
       'Đội xe tải chuyên dụng có bửng nâng hạ thủy lực',
       'Điều xe theo khung giờ yêu cầu, lấy tận kho giao tận nơi',
@@ -68,14 +51,12 @@ export const solutions: ServiceSolution[] = [
     code: 'DỊCH VỤ GIA TĂNG',
     icon: 'shield',
     title: 'Hệ sinh thái Dịch vụ Giá trị Gia tăng',
-    subtitle: 'Đồng kiểm, Thu hộ COD, Khai giá & Bảo hiểm toàn trình',
+    subtitle: 'Khai giá & Bảo hiểm toàn trình',
     badge: 'Tiện ích nâng cao',
     description: 'Hàng loạt tiện ích bổ trợ chuyên nghiệp bảo vệ tối đa quyền lợi của doanh nghiệp và gia tăng trải nghiệm hài lòng cho người nhận hàng.',
     features: [
       'Khai giá hàng hóa: Cam kết bồi hoàn 100% khi xảy ra sự cố',
-      'Đồng kiểm hàng hóa khi giao nhận: Tăng uy tín thương hiệu',
-      'Giao hàng một phần: Cho phép người mua chọn mẫu/thử size',
-      'Đối soát dòng tiền COD tự động chuyển khoản hàng ngày'
+      'Chứng từ giao nhận điện tử và hỗ trợ xử lý sự cố'
     ],
     sla: 'Đối soát 24/7 • Bồi thường trong 48h',
     image: '/img/services/custom-clearance.webp'
@@ -86,7 +67,7 @@ export const solutions: ServiceSolution[] = [
     icon: 'layers',
     title: 'Vận chuyển Hàng lô & Nguyên chuyến (FTL/LTL)',
     subtitle: 'Tuyến Bắc - Nam cố định hàng ngày, hợp đồng dài hạn',
-    description: 'Dịch vụ vận tải đa tải trọng từ xe tải 1.25 tấn đến container 40 feet, phục vụ vận chuyển nguyên xe hoặc ghép lô liên tỉnh linh hoạt.',
+    description: 'Dịch vụ vận tải đa tải trọng với xe 1 tấn 9, 2 tấn 3, 3 tấn 5, 8 tấn, xe 3 chân, đầu kéo, container lạnh và container nóng, phục vụ vận chuyển nguyên xe hoặc ghép lô liên tỉnh linh hoạt.',
     features: [
       'Lịch trình xe cố định xuất bến 4 chuyến/ngày',
       'Định vị GPS và camera giám sát hành trình thời gian thực',
@@ -222,9 +203,9 @@ export const operations: OperationStep[] = [
     phase: 'LAST_MILE',
     phaseName: 'Chặng Cuối (Last-Mile)',
     role: 'Tài xế giao hàng chặng cuối',
-    desc: 'Giao hàng tận tay người nhận, thu tiền COD (nếu có), chụp ảnh bằng chứng giao hàng và lấy chữ ký số điện tử e-POD.',
+    desc: 'Giao hàng tận tay người nhận, chụp ảnh bằng chứng giao hàng và lấy chữ ký số điện tử e-POD.',
     tech: 'Ký điện tử e-Signature • Định vị Geotag',
-    output: 'Chứng từ điện tử e-POD & Biên lai COD',
+    output: 'Chứng từ điện tử e-POD',
     sla: 'Cập nhật trạng thái tức thời'
   }
 ];

@@ -5431,3 +5431,8 @@ svg:not([width]) {
 .contact-card form>input{border-radius:9px}
 .contact-card button:disabled{cursor:not-allowed;opacity:.7;transform:none}
 @media (max-width:640px){.legal-page__sections article{padding:20px}.legal-page .button{margin-bottom:28px}.contact-card form>div{grid-template-columns:1fr}}
+
+@media (max-width: 600px) {
+  .quote-form { grid-template-columns: minmax(0, 1fr); }
+  .quote-form__field { min-width: 0; }
+}

@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   getShipments: vi.fn(),
   getShipment: vi.fn(),
   createPackage: vi.fn(),
+  fetchPackagesExcel: vi.fn(),
+  downloadFile: vi.fn(),
   fetchPackageLabelsPdf: vi.fn(),
   archivePackages: vi.fn(),
   restorePackages: vi.fn(),
@@ -41,6 +43,7 @@ vi.mock('@/services/ankhanh/api', () => ({
   getShipments: mocks.getShipments,
   getShipment: mocks.getShipment,
   createPackage: mocks.createPackage,
+  fetchPackagesExcel: mocks.fetchPackagesExcel,
   fetchPackageLabelsPdf: mocks.fetchPackageLabelsPdf,
   archivePackages: mocks.archivePackages,
   restorePackages: mocks.restorePackages,
@@ -52,6 +55,7 @@ vi.mock('@/services/ankhanh/api', () => ({
 }));
 
 vi.mock('@/services/ankhanh/download', () => ({
+  downloadFile: mocks.downloadFile,
   openDocument: async (request: () => Promise<unknown>) => request(),
 }));
 
@@ -63,7 +67,7 @@ vi.mock('@ant-design/pro-components', () => ({
       {children}
     </div>
   ),
-  ProTable: ({ columns, dataSource }: any) => (
+  ProTable: ({ columns, dataSource, rowSelection }: any) => (
     <div data-testid="pro-table">
       <div data-testid="column-headers">
         {columns.map((col: any) => (
@@ -75,6 +79,9 @@ vi.mock('@ant-design/pro-components', () => ({
       <div data-testid="table-rows">
         {dataSource?.map((item: any) => (
           <div key={item.id} data-testid={`row-${item.id}`}>
+            {rowSelection ? <input type="checkbox" aria-label={`Chọn ${item.trackingNumber}`}
+              checked={rowSelection.selectedRowKeys.includes(item.id)}
+              onChange={(event) => rowSelection.onChange(event.target.checked ? [...rowSelection.selectedRowKeys, item.id] : rowSelection.selectedRowKeys.filter((id: string) => id !== item.id))} /> : null}
             {item.trackingNumber}
           </div>
         ))}
@@ -84,8 +91,17 @@ vi.mock('@ant-design/pro-components', () => ({
 }));
 
 describe('PackagesPage column customization and filters', () => {
+  it('offers a package Excel download', async () => {
+    const screen = await render(<AntdApp><PackagesPage /></AntdApp>);
+    await screen.getByRole('button', { name: 'Xuất Excel tất cả' }).click();
+    await expect.poll(() => mocks.downloadFile.mock.calls.length).toBe(1);
+    expect(mocks.downloadFile.mock.calls[0]?.[1]).toBe('kien-hang.xlsx');
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.downloadFile.mockImplementation(async (load: () => Promise<unknown>) => load());
+    mocks.fetchPackagesExcel.mockResolvedValue(new Blob());
     mocks.getPackages.mockResolvedValue({
       items: [
         {
@@ -124,6 +140,18 @@ describe('PackagesPage column customization and filters', () => {
       status: 'CREATED',
     });
     mocks.fetchPackageLabelsPdf.mockResolvedValue(new Blob());
+  });
+
+  it('exports only checked package ids, and exports all when unchecked', async () => {
+    const screen = await render(<AntdApp><PackagesPage /></AntdApp>);
+    await screen.getByRole('checkbox', { name: 'Chọn PKG-1111' }).click();
+    await screen.getByRole('button', { name: 'Xuất Excel (1 kiện đã chọn)' }).click();
+    await expect.poll(() => mocks.fetchPackagesExcel.mock.calls.length).toBe(1);
+    expect(mocks.fetchPackagesExcel.mock.calls[0]).toEqual([{}, ['pkg-1']]);
+    await screen.getByRole('checkbox', { name: 'Chọn PKG-1111' }).click();
+    await screen.getByRole('button', { name: 'Xuất Excel tất cả' }).click();
+    await expect.poll(() => mocks.fetchPackagesExcel.mock.calls.length).toBe(2);
+    expect(mocks.fetchPackagesExcel.mock.calls[1]?.[1]).toBeUndefined();
   });
 
   it('renders default columns without weight and dimensions, and shows "Bộ lọc & cột" button', async () => {
@@ -182,11 +210,12 @@ describe('PackagesPage column customization and filters', () => {
       .not.toBeInTheDocument();
     await screen.getByRole('combobox').first().click();
     await screen.getByText('MO-1 · Nguyen Van A').click();
+    await screen.getByRole('textbox', { name: 'Thể tích khai báo (m³)' }).fill('0.125');
     await screen.getByRole('button', { name: /Tạo kiện/i }).last().click();
 
     await expect.poll(() =>
       mocks.createPackage.mock.calls.some(
-        ([id]) => id === shipmentId,
+        ([id, input]) => id === shipmentId && input.volumeCbm === '0.125',
       ),
     ).toBe(true);
   });

@@ -76,6 +76,7 @@ export const createPackageDto = z.object({
   lengthCm: optionalDimension,
   widthCm: optionalDimension,
   heightCm: optionalDimension,
+  volumeCbm: decimal(6).refine((v) => v.split(".")[0]!.length <= 12, "Volume is too large").optional(),
 }).superRefine((value, context) => {
   if (value.warehouseLocationId && !value.currentHubId) context.addIssue({ code: z.ZodIssueCode.custom, path: ["currentHubId"], message: "currentHubId is required with warehouseLocationId" });
 });
@@ -102,6 +103,7 @@ export const updateMeasurementsDto = z.object({
   lengthCm: dimensionDecimal.optional(),
   widthCm: dimensionDecimal.optional(),
   heightCm: dimensionDecimal.optional(),
+  volumeCbm: decimal(6).refine((v) => v.split(".")[0]!.length <= 12, "Volume is too large").nullable().optional(),
 }).refine((value) => Object.keys(value).length > 0, "At least one field is required");
 
 export const idParamsDto = z.object({ id: uuid });

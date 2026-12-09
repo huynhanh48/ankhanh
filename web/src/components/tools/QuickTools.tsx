@@ -184,6 +184,8 @@ function QuoteTool() {
   const [form, setForm] = useState({
     serviceType: 'STANDARD_ROAD',
     weightKg: '',
+    volumeCbm: '',
+    packageCount: '',
     origin: '',
     destination: '',
   });
@@ -195,9 +197,6 @@ function QuoteTool() {
     notes: '',
   });
 
-  const [provinces, setProvinces] = useState<Array<{ code: string; name: string }>>([]);
-  const [loadingProvinces, setLoadingProvinces] = useState(false);
-  const [provinceError, setProvinceError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -207,46 +206,27 @@ function QuoteTool() {
     requestId: '',
   });
 
-  // Fetch provinces from BE on mount
-  React.useEffect(() => {
-    let active = true;
-    setLoadingProvinces(true);
-    logisticsApi.getProvinces()
-      .then((items) => {
-        if (active && items.length > 0) {
-          setProvinces(items);
-        }
-      })
-      .catch((value) => {
-        if (active) {
-          setProvinceError(value instanceof Error ? value.message : 'Không thể tải danh sách tỉnh/thành phố.');
-        }
-      })
-      .finally(() => {
-        if (active) setLoadingProvinces(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const handleOpenContactModal = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!/^\d+(?:\.\d{1,3})?$/.test(form.weightKg) || !Number.isFinite(Number(form.weightKg)) || Number(form.weightKg) <= 0) {
+    if (form.weightKg && (!/^\d+(?:\.\d{1,3})?$/.test(form.weightKg) || !Number.isFinite(Number(form.weightKg)) || Number(form.weightKg) <= 0)) {
       setError('Vui lòng nhập khối lượng hợp lệ lớn hơn 0 kg (tối đa 3 chữ số thập phân)');
       return;
     }
-    if (!provinces.some((province) => province.name === form.origin)) {
-      setError('Vui lòng chọn điểm gửi từ danh sách tỉnh/thành phố');
+    if (!form.weightKg && !form.volumeCbm) {
+      setError('Vui lòng nhập khối lượng (kg) hoặc số khối (m³) để nhận báo giá');
       return;
     }
-    if (!provinces.some((province) => province.name === form.destination)) {
-      setError('Vui lòng chọn điểm nhận từ danh sách tỉnh/thành phố');
+    if (!form.origin.trim() || !form.destination.trim()) {
+      setError('Vui lòng nhập đầy đủ địa chỉ gửi và nhận, gồm quốc gia đối với đơn quốc tế');
       return;
     }
-    if (loadingProvinces || provinceError) {
-      setError(provinceError || 'Đang tải danh sách tỉnh/thành phố. Vui lòng thử lại.');
+    if (form.volumeCbm && (!/^\d{1,12}(?:\.\d{1,6})?$/.test(form.volumeCbm) || Number(form.volumeCbm) <= 0)) {
+      setError('Số khối phải lớn hơn 0, tối đa 6 chữ số thập phân');
+      return;
+    }
+    if (!/^\d+$/.test(form.packageCount) || (!Number.isSafeInteger(Number(form.packageCount)) || Number(form.packageCount) > 2147483647) || Number(form.packageCount) <= 0) {
+      setError('Vui lòng nhập số kiện là số nguyên lớn hơn 0');
       return;
     }
     setModalOpen(true);
@@ -264,7 +244,9 @@ function QuoteTool() {
       const result = await logisticsApi.createInquiry({
         type: 'QUOTE',
         serviceType: form.serviceType,
-        weightKg: String(form.weightKg),
+        weightKg: form.weightKg || undefined,
+        volumeCbm: form.volumeCbm || undefined,
+        packageCount: Number(form.packageCount),
         origin: form.origin.trim(),
         destination: form.destination.trim(),
         contactName: contactForm.contactName.trim(),
@@ -293,7 +275,7 @@ function QuoteTool() {
       <div>
         <span className="eyebrow">Yêu cầu báo giá</span>
         <h2>Nhận phương án vận chuyển phù hợp</h2>
-        <p>Chuyên viên sẽ liên hệ báo giá sau khi xem tuyến đường, phương thức và khối lượng hàng.</p>
+        <p>Nhập kg hoặc m³ cùng số kiện. Điểm gửi và nhận có thể ở Việt Nam, Hong Kong, Mỹ, Ấn Độ, Úc hoặc quốc gia khác.</p>
       </div>
 
       <form className="quote-form" onSubmit={handleOpenContactModal}>
@@ -322,64 +304,36 @@ function QuoteTool() {
             step="0.001"
             value={form.weightKg}
             onChange={(event) => setForm({ ...form, weightKg: event.target.value })}
-            placeholder="50"
-            required
+            placeholder="VD: 120 (hoặc nhập m³)"
           />
         </div>
 
-        {/* 3. Điểm gửi (API BE) */}
         <div className="quote-form__field">
-          <label htmlFor="quote-origin">3. Điểm gửi</label>
-          <select
-            id="quote-origin"
-            value={form.origin}
-            onChange={(e) => setForm({ ...form, origin: e.target.value })}
-            disabled={loadingProvinces || provinces.length === 0}
-            required
-          >
-            <option value="">
-              {loadingProvinces ? 'Đang tải tỉnh/thành...' : 'Chọn tỉnh/thành gửi'}
-            </option>
-            {provinces.map((prov) => (
-              <option key={`orig-${prov.code}`} value={prov.name}>
-                {prov.name}
-              </option>
-            ))}
-          </select>
+          <label htmlFor="quote-volume">3. Số khối (m³)</label>
+          <input id="quote-volume" type="number" min="0.000001" step="0.000001" value={form.volumeCbm} onChange={e => setForm({ ...form, volumeCbm: e.target.value })} placeholder="VD: 2.5" />
         </div>
-
-        {/* 4. Điểm nhận (API BE) */}
         <div className="quote-form__field">
-          <label htmlFor="quote-destination">4. Điểm nhận</label>
-          <select
-            id="quote-destination"
-            value={form.destination}
-            onChange={(e) => setForm({ ...form, destination: e.target.value })}
-            disabled={loadingProvinces || provinces.length === 0}
-            required
-          >
-            <option value="">
-              {loadingProvinces ? 'Đang tải tỉnh/thành...' : 'Chọn tỉnh/thành nhận'}
-            </option>
-            {provinces.map((prov) => (
-              <option key={`dest-${prov.code}`} value={prov.name}>
-                {prov.name}
-              </option>
-            ))}
-          </select>
+          <label htmlFor="quote-packages">4. Số kiện</label>
+          <input id="quote-packages" type="number" min="1" step="1" required value={form.packageCount} onChange={e => setForm({ ...form, packageCount: e.target.value })} placeholder="VD: 10" />
+        </div>
+        <div className="quote-form__field">
+          <label htmlFor="quote-origin">5. Địa chỉ gửi (trong nước / quốc tế)</label>
+          <input id="quote-origin" required maxLength={255} value={form.origin} onChange={e => setForm({ ...form, origin: e.target.value })} placeholder="Địa chỉ, thành phố, quốc gia gửi" />
+        </div>
+        <div className="quote-form__field">
+          <label htmlFor="quote-destination">6. Địa chỉ nhận (trong nước / quốc tế)</label>
+          <input id="quote-destination" required maxLength={255} value={form.destination} onChange={e => setForm({ ...form, destination: e.target.value })} placeholder="VD: Lyndhurst Terrace, Hong Kong / Mỹ / Ấn Độ / Úc" />
         </div>
 
         <div className="quote-form__actions">
           <button
             type="submit"
             className="button button--primary quote-form__submit"
-            disabled={loadingProvinces || provinces.length === 0}
           >
             Yêu cầu báo giá
           </button>
         </div>
 
-        {provinceError && <p className="form-error" role="alert">{provinceError}</p>}
         {error && !modalOpen && <p className="form-error" role="alert">{error}</p>}
       </form>
 
@@ -395,7 +349,7 @@ function QuoteTool() {
       {/* Modal Popup nhập thông tin liên hệ */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 sm:p-8 text-left relative overflow-hidden border border-slate-100">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-8 text-left relative border border-slate-100">
             {/* Header modal */}
             <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
               <div>
@@ -420,7 +374,7 @@ function QuoteTool() {
             <div className="bg-blue-50/70 border border-blue-100 rounded-xl p-3.5 mb-5 text-xs text-blue-900 space-y-1">
               <div className="flex justify-between font-desc">
                 <span className="text-slate-600">Tuyến đường:</span>
-                <span className="font-semibold text-slate-800">{form.origin} ➔ {form.destination}</span>
+                <span className="font-semibold text-slate-800 text-right break-words min-w-0">{form.origin} ➔ {form.destination}</span>
               </div>
               <div className="flex justify-between font-desc">
                 <span className="text-slate-600">Phương thức:</span>
@@ -430,7 +384,7 @@ function QuoteTool() {
               </div>
               <div className="flex justify-between font-desc">
                 <span className="text-slate-600">Khối lượng:</span>
-                <span className="font-semibold text-slate-800">{form.weightKg} kg</span>
+                <span className="font-semibold text-slate-800">{form.weightKg || "Chưa cung cấp"} kg • {form.volumeCbm || "Chưa cung cấp"} m³ • {form.packageCount} kiện</span>
               </div>
             </div>
 
@@ -482,6 +436,7 @@ function QuoteTool() {
                 </label>
                 <textarea
                   value={contactForm.notes}
+                  maxLength={1800}
                   onChange={(e) => setContactForm({ ...contactForm, notes: e.target.value })}
                   rows={2}
                   placeholder="Kích thước hàng, yêu cầu xe nâng, thời gian giao..."

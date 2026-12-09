@@ -112,7 +112,7 @@ export default [
       },
       {
         path: '/quan-tri/lien-he',
-        name: 'inquiries',
+        name: 'Yêu cầu tư vấn & Báo giá',
         icon: 'customerService',
         access: 'canReadInquiries',
         component: './contact',

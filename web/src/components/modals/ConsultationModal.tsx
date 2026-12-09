@@ -250,7 +250,7 @@ export function ConsultationModal({ isOpen, onClose, defaultService }: Consultat
                     type="text"
                     value={formData.destination}
                     onChange={(e) => setFormData({ ...formData, destination: e.target.value })}
-                    placeholder="VD: TP. Hồ Chí Minh / Đà Nẵng"
+                    placeholder="VD: Hong Kong / Mỹ / Ấn Độ / Úc"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none transition text-slate-800"
                   />
                 </div>

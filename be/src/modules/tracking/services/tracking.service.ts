@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client";
+import { packageVolumeCbm } from "../../../shared/utils/package-volume.js";
 import { AppError } from "../../../shared/errors/app-error.js";
 import { TrackingRepository } from "../repositories/tracking.repository.js";
 
@@ -203,6 +205,11 @@ export class TrackingService {
         updatedAt: shipment.updatedAt,
         statusUpdates: publicStatusUpdates(shipment.statusUpdates),
         ...summary,
+        cargoDetails: {
+          packageCount: shipment.packages.length,
+          volumeCbm: shipment.packages.every((item) => packageVolumeCbm(item) !== null)
+            ? shipment.packages.reduce((sum, item) => sum.add(packageVolumeCbm(item)!), new Prisma.Decimal(0)).toString() : null,
+        },
       };
     }
 
@@ -215,6 +222,7 @@ export class TrackingService {
         type: "PACKAGE" as const,
         trackingNumber: parcel.trackingNumber,
         status: tracked.status,
+        cargoDetails: { packageCount: 1, volumeCbm: packageVolumeCbm(parcel)?.toString() ?? null },
         createdAt: parcel.createdAt,
         updatedAt: parcel.updatedAt,
         currentHub: tracked.currentHub,

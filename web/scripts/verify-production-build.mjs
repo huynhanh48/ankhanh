@@ -24,7 +24,11 @@ async function listFiles(directory) {
 }
 
 const violations = [];
-const pageManifest = JSON.parse(await readFile(pageManifestPath, 'utf8'));
+const manifestText = await readFile(pageManifestPath, 'utf8').catch((error) => {
+  if (error.code !== 'ENOENT') throw error;
+  return readFile(path.resolve('.next/build-manifest.json'), 'utf8');
+});
+const pageManifest = JSON.parse(manifestText);
 const polyfillFiles = new Set(
   (pageManifest.polyfillFiles || []).map((file) => path.resolve('.next', file))
 );

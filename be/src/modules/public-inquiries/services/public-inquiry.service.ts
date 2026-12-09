@@ -12,6 +12,10 @@ export class PublicInquiryService {
     };
   }
 
+  async detail(id: string) { return this.repository.findById(id); }
+  async update(id: string, input: CreatePublicInquiryInput, actorId: string) { return this.repository.replace(id, input, actorId); }
+  async remove(id: string, actorId: string) { return this.repository.remove(id, actorId); }
+
   async list(query: ListPublicInquiriesQuery) {
     return this.repository.findMany(query);
   }

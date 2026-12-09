@@ -9,7 +9,6 @@ interface SolutionsSectionProps {
 const defaultServiceImages: Record<string, string> = {
   'ftl-ltl': '/img/services/fcl-freight.webp',
   'bbs': '/img/services/transport.webp',
-  'express': '/img/services/air-freight.webp',
   'fulfillment': '/img/services/shipping.webp',
   'cross-border': '/img/services/custom-clearance.webp',
   'value-added': '/img/services/freight-forwarding.webp'

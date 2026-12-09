@@ -29,82 +29,20 @@ export interface ServiceDetailData {
 }
 
 export const serviceDetailsData: Record<string, ServiceDetailData> = {
-  express: {
-    id: 'express',
-    slug: 'giao-hang-tan-noi-express',
-    name: 'Express - Chuyển phát nhanh Toàn quốc (<20kg)',
-    category: 'E-Commerce',
-    tagline: 'Lấy hàng tận nơi - Giao tận tay khắp 63 tỉnh thành với chuẩn vận hành minh bạch thời gian thực.',
-    description: 'Dịch vụ Express vận chuyển giao tận nhà - lấy tận nơi với các sản phẩm có khối lượng <20kg toàn quốc. Giải pháp tối ưu chi phí và tỷ lệ giao thành công cho các nhà bán hàng trực tuyến và doanh nghiệp bán lẻ.',
-    heroImage: '/img/services/air-freight.webp',
-    badge: '',
-    sla: 'Nội thành 2h - 6h • Liên tỉnh 12h - 24h',
-    keyBenefits: [
-      {
-        title: 'Tiết kiệm thời gian & chi phí',
-        desc: 'Cam kết giao hàng nhanh, đúng người, đúng thời điểm với tiêu chuẩn giao hàng minh bạch theo thời gian thực. Giúp nhà bán tối ưu tỷ lệ thành công & nâng cao hiệu quả chi phí.',
-        icon: 'clock'
-      },
-      {
-        title: 'Tùy chỉnh kịch bản vận hành',
-        desc: 'Cho phép dễ dàng xây dựng kịch bản vận hành phù hợp với đặc tính của từng sản phẩm, phục vụ đa dạng các ngành hàng thời trang, mỹ phẩm, đồ gia dụng của nhà bán và thị trường.',
-        icon: 'layers'
-      },
-      {
-        title: 'Quản lý dòng tiền thông minh, minh bạch',
-        desc: 'Đối soát tiền COD tự động, minh bạch, nhanh chóng và linh hoạt chuyển khoản hàng ngày giúp các nhà bán chủ động kế hoạch kinh doanh và xoay vòng vốn hiệu quả hơn.',
-        icon: 'shield'
-      }
-    ],
-    pricingTable: [
-      { route: 'Nội thành Hà Nội / TP.HCM', weight: 'Dưới 3kg', price: '16.500 đ', sla: 'Trong ngày (4h - 6h)' },
-      { route: 'Ngoại thành Hà Nội / TP.HCM', weight: 'Dưới 3kg', price: '22.000 đ', sla: '6h - 12h' },
-      { route: 'Tuyến Liên tỉnh Đặc biệt (HN - HCM - ĐN)', weight: 'Dưới 2kg', price: '28.000 đ', sla: '24h - 36h' },
-      { route: 'Tuyến Liên tỉnh toàn quốc', weight: 'Dưới 2kg', price: '32.000 đ', sla: '36h - 48h' }
-    ],
-    additionalBenefits: [
-      'Miễn phí lấy hàng tận nhà không giới hạn số lượng',
-      'Miễn phí cước thu hộ tiền COD toàn quốc',
-      'Miễn phí giao lại lên tới 3 lần trước khi hoàn hàng',
-      'Hỗ trợ đổi địa chỉ giao hàng miễn phí lần đầu',
-      'Ký nhận điện tử e-POD có kèm ảnh chụp gói hàng thực tế'
-    ],
-    workflowSteps: [
-      { step: '01', title: 'Tạo đơn hàng', desc: 'Lên đơn trên App hoặc đẩy đơn qua API tự động chỉ trong 3 giây.' },
-      { step: '02', title: 'Lấy hàng tận nơi', desc: 'Bưu tá đến lấy hàng tận nhà / kho shop theo khung giờ hẹn.' },
-      { step: '03', title: 'Chia chọn & Trung chuyển', desc: 'Băng chuyền tự động phân loại theo tuyến liên tỉnh bằng mã vạch GS1.' },
-      { step: '04', title: 'Giao tận tay & Đối soát', desc: 'Giao người nhận, thu tiền COD và đối soát tự động về tài khoản ví.' }
-    ],
-    faqs: [
-      {
-        question: 'Dịch vụ Express tiếp nhận các kiện hàng có khối lượng tối đa là bao nhiêu?',
-        answer: 'Dịch vụ Express nhận các kiện hàng có trọng lượng tối đa 20kg và kích thước cạnh dài nhất không vượt quá 100cm.'
-      },
-      {
-        question: 'Tiền thu hộ COD được đối soát và chuyển khoản vào thời gian nào?',
-        answer: 'Hệ thống tự động đối soát và chuyển khoản vào tài khoản ngân hàng định kỳ 3 lần/tuần (Thứ 2, Thứ 4, Thứ 6) hoặc hàng ngày theo đăng ký.'
-      },
-      {
-        question: 'Nếu người nhận vắng nhà, kiện hàng sẽ được xử lý như thế nào?',
-        answer: 'Bưu tá sẽ chủ động liên hệ hẹn lại giờ giao và hỗ trợ giao lại tối đa 3 lần hoàn toàn miễn phí.'
-      }
-    ]
-  },
-
   bbs: {
     id: 'bbs',
     slug: 'chuyen-phat-hang-nang-bbs',
-    name: 'BBS - Chuyển phát Hàng nặng & Cồng kềnh (>20kg)',
+    name: 'BBS - Chuyển phát Hàng nặng & Cồng kềnh (>100kg)',
     category: 'Business',
     tagline: 'Vận chuyển hàng lô, máy móc, nội thất & vật tư công nghiệp với đội xe tải bửng nâng chuyên dụng.',
-    description: 'Dịch vụ BBS chuyên biệt dành cho hàng hóa từ 20kg đến 5 tấn. Trang bị đội xe nâng hạ thủy lực chuyên nghiệp, hỗ trợ bốc xếp 2 đầu, lấy tận kho giao tận nơi theo yêu cầu của doanh nghiệp.',
+    description: 'Dịch vụ BBS chuyên biệt dành cho hàng hóa trên 100kg. Trang bị đội xe nâng hạ thủy lực chuyên nghiệp, hỗ trợ bốc xếp 2 đầu, lấy tận kho giao tận nơi theo yêu cầu của doanh nghiệp.',
     heroImage: '/img/services/transport.webp',
     badge: '',
     sla: 'Điều xe trong 60 phút • Giao hẹn giờ chính xác',
     keyBenefits: [
       {
         title: 'Phương tiện vận chuyển chuyên dụng',
-        desc: '100% đội xe tải thùng kín bạt trang bị bửng nâng hạ thủy lực tải trọng từ 1.5 tấn đến 15 tấn, đảm bảo an toàn tuyệt đối cho hàng hóa giá trị cao và dễ biến dạng.',
+        desc: '100% đội xe tải thùng kín bạt trang bị bửng nâng hạ thủy lực gồm xe 1 tấn 9, 2 tấn 3, 3 tấn 5, 8 tấn, xe 3 chân, đầu kéo, container lạnh và container nóng, đảm bảo an toàn tuyệt đối cho hàng hóa giá trị cao và dễ biến dạng.',
         icon: 'truck'
       },
       {
@@ -119,10 +57,8 @@ export const serviceDetailsData: Record<string, ServiceDetailData> = {
       }
     ],
     pricingTable: [
-      { route: 'Nội tỉnh / Bán kính < 30km', weight: '20kg - 100kg', price: '95.000 đ', sla: 'Trong vòng 6h' },
-      { route: 'Tuyến Bắc - Nam (Hà Nội - TP.HCM)', weight: '100kg - 500kg', price: '1.450 đ / kg', sla: '48h - 60h' },
-      { route: 'Tuyến Liên tỉnh Miền Bắc', weight: '500kg - 2 tấn', price: '850 đ / kg', sla: '24h - 36h' },
-      { route: 'Thuê nguyên xe FTL theo chuyến', weight: 'Xe tải 5 tấn', price: 'Báo giá theo km', sla: 'Chạy thẳng xuyên suốt' }
+      { route: 'Bắc - Nam hai đầu: Hà Nội - HCM, HCM - Hà Nội', weight: 'Trên 100kg / Theo m³', price: '2.000 đ/kg hoặc 550.000 đ/m³', sla: '48h - 60h' },
+      { route: 'Thuê nguyên xe FTL theo chuyến', weight: '1 tấn 9, 2 tấn 3, 3 tấn 5, 8 tấn, 3 chân, đầu kéo, container lạnh, container nóng', price: 'Báo giá theo km', sla: 'Chạy thẳng xuyên suốt' }
     ],
     additionalBenefits: [
       'Bảo hiểm hàng hóa toàn diện 100% giá trị theo hóa đơn VAT',
@@ -143,7 +79,7 @@ export const serviceDetailsData: Record<string, ServiceDetailData> = {
       },
       {
         question: 'Cách tính cước đối với các mặt hàng cồng kềnh như thế nào?',
-        answer: 'Cước phí được tính dựa trên số lớn hơn giữa trọng lượng thực tế (kg) và trọng lượng quy đổi thể tích theo công thức: (Dài x Rộng x Cao cm) / 5000.'
+        answer: 'Tuyến Hà Nội - HCM và HCM - Hà Nội có giá 2.000 đ/kg hoặc 550.000 đ/m³. Chuyên viên xác nhận cách tính theo loại hàng, số kiện và tuyến vận chuyển khi báo giá.'
       }
     ]
   },
@@ -206,7 +142,7 @@ export const serviceDetailsData: Record<string, ServiceDetailData> = {
     slug: 'dich-vu-gia-tang',
     name: 'Hệ sinh thái Dịch vụ Giá trị Gia tăng',
     category: 'Logistics & 3PL',
-    tagline: 'Đồng kiểm, Thu hộ COD, Khai giá hàng hóa & Bảo hiểm toàn trình.',
+    tagline: 'Khai giá hàng hóa & Bảo hiểm toàn trình.',
     description: 'Hàng loạt tiện ích bổ trợ chuyên nghiệp bảo vệ tối đa quyền lợi của doanh nghiệp và gia tăng trải nghiệm an tâm, hài lòng cho người mua hàng.',
     heroImage: '/img/services/freight-forwarding.webp',
     badge: '',
@@ -217,22 +153,11 @@ export const serviceDetailsData: Record<string, ServiceDetailData> = {
         desc: 'Bồi thường 100% giá trị khai báo hóa đơn khi xảy ra sự cố hư hỏng, thất lạc trong quá trình lưu thông hàng hóa.',
         icon: 'shield'
       },
-      {
-        title: 'Đồng kiểm hàng hóa khi giao nhận',
-        desc: 'Cho phép người nhận mở hộp kiểm tra đúng mẫu mã trước khi thanh toán, tạo dựng uy tín và hạn chế khiếu nại trả hàng.',
-        icon: 'package'
-      },
-      {
-        title: 'Dịch vụ giao hàng một phần',
-        desc: 'Hỗ trợ khách hàng thử size, chọn màu tại chỗ và thu tiền đúng số lượng khách giữ lại, hoàn trả các sản phẩm còn lại.',
-        icon: 'truck'
-      }
+
     ],
     pricingTable: [
       { route: 'Khai giá dưới 1 triệu VNĐ', weight: 'Mọi trọng lượng', price: 'Miễn phí', sla: 'Bồi thường 100%' },
       { route: 'Khai giá trên 1 triệu VNĐ', weight: 'Hàng giá trị cao', price: '0.5% giá trị khai', sla: 'Cam kết bồi hoàn 48h' },
-      { route: 'Đồng kiểm hàng hóa', weight: 'Theo đơn hàng', price: 'Miễn phí', sla: 'Áp dụng toàn quốc' },
-      { route: 'Giao hàng một phần', weight: 'Hàng thời trang/mẫu', price: '5.000 đ / đơn', sla: 'Giao tận nơi' }
     ],
     additionalBenefits: [
       'Miễn phí lưu kho đệm tại bưu cục đích trong 3 ngày',
@@ -242,7 +167,7 @@ export const serviceDetailsData: Record<string, ServiceDetailData> = {
     workflowSteps: [
       { step: '01', title: 'Kích hoạt tùy chọn', desc: 'Chọn các dịch vụ gia tăng mong muốn khi tạo đơn hàng.' },
       { step: '02', title: 'Vận hành đúng quy chuẩn', desc: 'Bưu tá thực hiện nghiêm ngặt theo đúng chỉ dẫn của đơn.' },
-      { step: '03', title: 'Xác nhận & Cập nhật', desc: 'Trạng thái đồng kiểm và số tiền thực thu được cập nhật thời gian thực.' }
+      { step: '03', title: 'Xác nhận & Cập nhật', desc: 'Chứng từ giao nhận và tình trạng hàng hóa được cập nhật sau bàn giao.' }
     ],
     faqs: [
       {
@@ -258,7 +183,7 @@ export const serviceDetailsData: Record<string, ServiceDetailData> = {
     name: 'Vận chuyển Hàng lô & Nguyên chuyến (FTL/LTL)',
     category: 'Business',
     tagline: 'Tuyến Bắc - Nam cố định hàng ngày, điều vận xe tải và container nội địa dài hạn.',
-    description: 'Dịch vụ vận tải đường bộ chuyên tuyến Bắc - Trung - Nam, xe tải đa tải trọng từ 1.25 tấn đến container 40 feet với hệ thống quản lý TMS và giám sát GPS 24/7.',
+    description: 'Dịch vụ vận tải đường bộ chuyên tuyến Bắc - Trung - Nam, xe tải đa tải trọng gồm 1 tấn 9, 2 tấn 3, 3 tấn 5, 8 tấn, 3 chân, đầu kéo, container lạnh và container nóng với hệ thống quản lý TMS và giám sát GPS 24/7.',
     heroImage: '/img/services/fcl-freight.webp',
     badge: '',
     sla: 'Tuyến Bắc - Nam 48h - 60h',
@@ -281,7 +206,7 @@ export const serviceDetailsData: Record<string, ServiceDetailData> = {
     ],
     pricingTable: [
       { route: 'Hà Nội - Đà Nẵng (Ghép LTL)', weight: 'Từ 1 tấn', price: '1.200 đ / kg', sla: '24h - 36h' },
-      { route: 'Hà Nội - TP.HCM (Ghép LTL)', weight: 'Từ 1 tấn', price: '1.850 đ / kg', sla: '48h - 60h' },
+      { route: 'Bắc - Nam hai đầu: Hà Nội - HCM, HCM - Hà Nội', weight: 'Theo kg / m³', price: '2.000 đ/kg hoặc 550.000 đ/m³', sla: '48h - 60h' },
       { route: 'Nguyên xe 8 tấn (Hà Nội - Hải Phòng)', weight: 'Tải trọng 8 tấn', price: 'Theo chuyến', sla: 'Trong ngày (4h)' },
       { route: 'Container 40 feet Bắc - Nam', weight: 'Tải trọng 28 tấn', price: 'Theo hợp đồng', sla: '50h - 65h' }
     ],

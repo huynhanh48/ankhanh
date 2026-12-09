@@ -28,3 +28,17 @@ export const openDocument = async (
     return false;
   }
 };
+
+
+/** Downloads binary exports without opening a browser tab. */
+export const downloadFile = async (load: () => Promise<Blob>, filename: string): Promise<void> => {
+  const blob = await load();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+};

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Icon } from '../ui/Icon';
+import { runtimeConfig } from '../../config/runtime';
 
 interface HubItem {
   id: string;
@@ -15,90 +16,8 @@ interface HubItem {
 }
 
 const NATIONWIDE_HUBS: HubItem[] = [
-  {
-    id: 'hub-1',
-    code: 'HUB-CATLAI-HCM',
-    name: 'Cảng Quốc Tế Cát Lái & Kho Hàng TP.HCM',
-    type: 'PORT',
-    typeName: 'Cảng biển quốc tế & Bãi container',
-    address: 'Đường Nguyễn Thị Định, Cát Lái, TP. Thủ Đức, TP. Hồ Chí Minh',
-    province: 'Hồ Chí Minh',
-    phone: '028 3742 2234',
-    capacity: 'Kho 50,000 m² • Tiếp nhận tàu biển & xe container 24/7',
-    coordinates: '10.7618° N, 106.7865° E'
-  },
-  {
-    id: 'hub-2',
-    code: 'HUB-HAIPHONG',
-    name: 'Cụm Cảng Container Đình Vũ - Hải Phòng',
-    type: 'PORT',
-    typeName: 'Cảng biển & Kho trung chuyển miền Bắc',
-    address: 'Khu kinh tế Đình Vũ, Phường Đông Hải 2, Quận Hải An, Hải Phòng',
-    province: 'Hải Phòng',
-    phone: '0225 388 9911',
-    capacity: 'Kho 38,000 m² • Giao nhận hàng xuất nhập khẩu',
-    coordinates: '20.8290° N, 106.7570° E'
-  },
-  {
-    id: 'hub-3',
-    code: 'HUB-LONGBIEN-HN',
-    name: 'Trung Tâm Kho Vận & Trung Chuyển Long Biên',
-    type: 'CENTRAL_HUB',
-    typeName: 'Kho trung chuyển Bắc - Nam & Điểm gửi hàng',
-    address: 'Số 1 Huỳnh Tấn Phát, KCN Sài Đồng B, Long Biên, Hà Nội',
-    province: 'Hà Nội',
-    phone: '024 3875 9922',
-    capacity: 'Xử lý 2,500 tấn/ngày • Kho tiêu chuẩn 32,000 m²',
-    coordinates: '21.0315° N, 105.9080° E'
-  },
-  {
-    id: 'hub-4',
-    code: 'HUB-DANANG',
-    name: 'Kho Vận & Cảng Tiên Sa - Đà Nẵng',
-    type: 'PORT',
-    typeName: 'Kho trung chuyển & Điểm gửi hàng miền Trung',
-    address: 'Số 1 Yết Kiêu, Phường Thọ Quang, Quận Sơn Trà, Đà Nẵng',
-    province: 'Đà Nẵng',
-    phone: '0236 392 3344',
-    capacity: 'Kho 18,000 m² • Kết nối đường bộ & đường biển',
-    coordinates: '16.1215° N, 108.2190° E'
-  },
-  {
-    id: 'hub-5',
-    code: 'HUB-SONGTHAN-BD',
-    name: 'Tổng Kho Phân Phối & Lưu Kho Sóng Thần',
-    type: 'WAREHOUSE',
-    typeName: 'Kho lưu trữ & Phân phối hàng hóa',
-    address: 'Đại lộ Độc Lập, KCN Sóng Thần 1, Dĩ An, Bình Dương',
-    province: 'Bình Dương',
-    phone: '0274 379 8899',
-    capacity: 'Kho 45,000 m² • Có hệ thống kho mát & kho nhiệt độ thường',
-    coordinates: '10.9020° N, 106.7450° E'
-  },
-  {
-    id: 'hub-6',
-    code: 'HUB-CAIMEP-BRVT',
-    name: 'Cụm Cảng Nước Sâu Quốc Tế Cái Mép',
-    type: 'PORT',
-    typeName: 'Cảng xuất nhập khẩu trực tiếp đi Mỹ & Châu Âu',
-    address: 'Phường Phước Hòa, Thị xã Phú Mỹ, Bà Rịa - Vũng Tàu',
-    province: 'Bà Rịa - Vũng Tàu',
-    phone: '0254 393 8822',
-    capacity: 'Tiếp nhận tàu tải trọng lớn & container đường biển',
-    coordinates: '10.5180° N, 107.0250° E'
-  },
-  {
-    id: 'hub-7',
-    code: 'HUB-CANTHO',
-    name: 'Trung Tâm Giao Nhận & Kho Vận Miền Tây',
-    type: 'CENTRAL_HUB',
-    typeName: 'Điểm gửi hàng & Trung chuyển Tây Nam Bộ',
-    address: 'KCN Trà Nóc 2, Quận Ô Môn, TP. Cần Thơ',
-    province: 'Cần Thơ',
-    phone: '0292 384 1122',
-    capacity: 'Xử lý 1,200 tấn/ngày • Kho bảo quản hàng nông sản & tiêu dùng',
-    coordinates: '10.1025° N, 105.6980° E'
-  }
+  { id: 'hn', code: 'KHO-HN', name: 'Kho Hà Nội — Văn phòng trụ sở chính', type: 'WAREHOUSE', typeName: 'Kho bãi & Trụ sở chính', address: runtimeConfig.brand.headquarters, province: 'Hà Nội', phone: runtimeConfig.brand.hotline, capacity: 'Liên hệ để được hướng dẫn gửi hàng', coordinates: '' },
+  { id: 'hcm', code: 'KHO-HCM', name: 'Kho Hồ Chí Minh', type: 'WAREHOUSE', typeName: 'Kho bãi & Điểm gửi hàng', address: runtimeConfig.brand.hcmWarehouse, province: 'Hồ Chí Minh', phone: runtimeConfig.brand.hotline, capacity: 'Liên hệ để được hướng dẫn gửi hàng', coordinates: '' },
 ];
 
 interface HubLookupModalProps {
@@ -109,7 +28,7 @@ export function HubLookupModal({ onClose }: HubLookupModalProps) {
   const [query, setQuery] = useState('');
   const [selectedProvince, setSelectedProvince] = useState('ALL');
 
-  const provinces = ['ALL', 'Hà Nội', 'Hải Phòng', 'Đà Nẵng', 'Hồ Chí Minh', 'Bình Dương', 'Bà Rịa - Vũng Tàu', 'Cần Thơ'];
+  const provinces = ['ALL', 'Hà Nội', 'Hồ Chí Minh'];
 
   const filteredHubs = NATIONWIDE_HUBS.filter(hub => {
     const matchProvince = selectedProvince === 'ALL' || hub.province === selectedProvince;
@@ -127,7 +46,7 @@ export function HubLookupModal({ onClose }: HubLookupModalProps) {
           <div>
             <span className="eyebrow" style={{ color: 'var(--blue)' }}>MẠNG LƯỚI ĐIỂM GỬI HÀNG TOÀN QUỐC</span>
             <h2>Tra Cứu Bưu Cục & Kho Hàng Toàn Quốc</h2>
-            <p>Hệ thống 28+ trung tâm tiếp nhận hàng, kho bãi và cảng biển quốc tế sẵn sàng phục vụ 24/7</p>
+            <p>Kho Hà Nội và Hồ Chí Minh. Địa chỉ kho Đà Nẵng đang cập nhật; vui lòng liên hệ hotline.</p>
           </div>
           <button className="hub-modal-close" onClick={onClose} aria-label="Đóng">
             <Icon name="close" size={20} />
@@ -158,7 +77,7 @@ export function HubLookupModal({ onClose }: HubLookupModalProps) {
                 className={`hub-chip ${selectedProvince === p ? 'is-active' : ''}`}
                 onClick={() => setSelectedProvince(p)}
               >
-                {p === 'ALL' ? 'Toàn quốc (28+)' : p}
+                {p === 'ALL' ? 'Tất cả kho' : p}
               </button>
             ))}
           </div>
@@ -195,7 +114,7 @@ export function HubLookupModal({ onClose }: HubLookupModalProps) {
                   </div>
                   <div className="hub-card-footer">
                     <span className="hub-status-online">
-                      <span className="live-dot" /> Đang mở cửa tiếp nhận hàng (24/7)
+                      <span className="live-dot" /> Liên hệ trước khi đến gửi hàng
                     </span>
                     <span className="hub-coord">{hub.coordinates}</span>
                   </div>

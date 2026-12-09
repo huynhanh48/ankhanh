@@ -1,3 +1,5 @@
+import { fetchTripExcel } from '@/services/ankhanh/api';
+import { downloadFile } from '@/services/ankhanh/download';
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
@@ -6,6 +8,7 @@ import {
   DeleteOutlined,
   EditOutlined,
   FilterOutlined,
+  FileExcelOutlined,
   InboxOutlined,
   InfoCircleOutlined,
   PlusOutlined,
@@ -363,6 +366,7 @@ const TmsPage: React.FC = () => {
   >({});
   const [packageChoicesLoading, setPackageChoicesLoading] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [exportingTripId, setExportingTripId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [vehicleOpen, setVehicleOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle>();
@@ -420,6 +424,7 @@ const TmsPage: React.FC = () => {
   const canUpdateRoute = permissions.has('route.update');
   const canReadTrips = permissions.has('trip.read');
   const canReadPackages = permissions.has('package.read');
+  const canExportTrip = canReadTrips && canReadPackages;
   const canCreateTrip = permissions.has('trip.create');
   const canUpdateTrip = permissions.has('trip.update');
   const canPlanTrip = permissions.has('trip.plan');
@@ -1706,6 +1711,17 @@ const TmsPage: React.FC = () => {
     },
   ];
 
+  const exportTripWorkbook = async (selectedTrip: Trip) => {
+    setExportingTripId(selectedTrip.id);
+    try {
+      await downloadFile(() => fetchTripExcel(selectedTrip.id), `bang-ke-${selectedTrip.tripNumber}.xlsx`);
+    } catch (error) {
+      message.error(getApiErrorMessage(error, 'Không thể xuất bảng kê chuyến.'));
+    } finally {
+      setExportingTripId(null);
+    }
+  };
+
   const tripColumns = [
     {
       title: 'Mã kiện',
@@ -1942,13 +1958,29 @@ const TmsPage: React.FC = () => {
     ),
   );
   const tripActionsColumn =
-    canUpdateTrip || canCancelTrip
+    canExportTrip || canUpdateTrip || canCancelTrip
       ? {
           title: 'Thao tác',
           key: 'actions',
-          width: 88,
+          width: 128,
           render: (_: unknown, row: Trip) => (
             <Space size={2}>
+              {canExportTrip ? (
+                <Tooltip title="Xuất bảng kê Excel">
+                  <Button
+                    type="text"
+                    aria-label={`Xuất Excel chuyến ${row.tripNumber}`}
+                    icon={<FileExcelOutlined aria-hidden />}
+                    style={{ color: '#107c41' }}
+                    loading={exportingTripId === row.id}
+                    disabled={exportingTripId !== null && exportingTripId !== row.id}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void exportTripWorkbook(row);
+                    }}
+                  />
+                </Tooltip>
+              ) : null}
               {canUpdateTrip && row.status === 'PLANNED' ? (
                 <Tooltip title="Sửa chuyến">
                   <Button
@@ -2001,13 +2033,14 @@ const TmsPage: React.FC = () => {
   };
   // The archived view is the only place the archive label and date matter, so the column is
   // injected after the trip number instead of adding another toggle to "Bộ lọc & cột".
-  const visibleTripListColumns = tripArchivedView
+  const tripListDataColumns = tripArchivedView
     ? baseTripListColumns.flatMap((column) =>
         column.key === 'tripNumber' ? [column, archivedTripColumn] : [column],
       )
-    : tripActionsColumn
-      ? [...baseTripListColumns, tripActionsColumn]
-      : baseTripListColumns;
+    : baseTripListColumns;
+  const visibleTripListColumns = tripActionsColumn
+    ? [...tripListDataColumns, tripActionsColumn]
+    : tripListDataColumns;
   const openTripSettings = () => {
     setTripFilterDraft({ ...tripAdvancedFilters });
     setTripVisibleColumnsDraft([...tripVisibleColumns]);
@@ -2540,6 +2573,14 @@ const TmsPage: React.FC = () => {
           }
           extra={
             <Space wrap size={8}>
+              {canExportTrip ? (
+                <Button
+                  icon={<FileExcelOutlined aria-hidden />}
+                  loading={exportingTripId === trip.id}
+                  disabled={exportingTripId !== null && exportingTripId !== trip.id}
+                  onClick={() => void exportTripWorkbook(trip)}
+                >Xuất bảng kê Excel</Button>
+              ) : null}
               {canReadTrips ? (
                 <Button onClick={() => void refreshLoadSummary()}>
                   Đối soát tải trọng

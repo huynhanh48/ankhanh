@@ -180,7 +180,7 @@ function MainApp(props: AppProps) {
         )}
       </main>
 
-      <Footer />
+      <Footer onOpenHubLookup={() => setIsHubModalOpen(true)} />
 
       {/* Consultation / Business Contact Modal */}
       <ConsultationModal

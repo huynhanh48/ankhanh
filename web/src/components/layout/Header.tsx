@@ -89,12 +89,7 @@ export function Header({
             onClick={handleHomeClick}
             aria-label="An Khánh Logistics - Trang chủ"
           >
-            <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
-              <svg width="26" height="26" viewBox="0 0 36 36" fill="none">
-                <path d="M7 26L18 8L29 26H23L18 17L13 26H7Z" fill="#006cf0" />
-                <circle cx="18" cy="8" r="2.5" fill="#f59e0b" />
-              </svg>
-            </div>
+            <img src={brand.logoUrl} alt="Logo An Khánh Logistics" className="h-16 w-16 shrink-0 object-contain rounded-lg bg-white" />
             <div className="flex flex-col">
               <span className="text-lg font-bold tracking-tight text-slate-900 leading-none group-hover:text-blue-600 transition">
                 {brand.displayName}
@@ -192,13 +187,6 @@ export function Header({
                     Tất cả dịch vụ
                   </a>
                   <a
-                    href="#/services/express"
-                    className="block px-4 py-2.5 text-[14px] font-medium text-slate-700 hover:text-blue-600 hover:bg-slate-50 rounded-lg transition-all"
-                    onClick={(e) => handleServiceClick('express', e)}
-                  >
-                    Express – Chuyển phát nhanh
-                  </a>
-                  <a
                     href="#/services/bbs"
                     className="block px-4 py-2.5 text-[14px] font-medium text-slate-700 hover:text-blue-600 hover:bg-slate-50 rounded-lg transition-all"
                     onClick={(e) => handleServiceClick('bbs', e)}
@@ -217,7 +205,7 @@ export function Header({
                     className="block px-4 py-2.5 text-[14px] font-medium text-slate-700 hover:text-blue-600 hover:bg-slate-50 rounded-lg transition-all"
                     onClick={(e) => handleServiceClick('ftl-ltl', e)}
                   >
-                    Vận tải FCL / LCL đường biển
+                    Vận tải hàng lô &amp; Nguyên chuyến
                   </a>
                   <a
                     href="#/services/cross-border"

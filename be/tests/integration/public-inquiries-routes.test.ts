@@ -130,3 +130,36 @@ describe("Public inquiry routes", () => {
     expect(service.list).not.toHaveBeenCalled();
   });
 });
+
+describe("Admin inquiry CRUD permissions", () => {
+  const id = "225e10a4-4bd2-4eaf-bd89-7cb9cc1272c5";
+  const input = { type: "QUOTE", contactName: "Admin contact", phone: "0912345678", serviceType: "STANDARD_ROAD", origin: "Hanoi", destination: "Hong Kong", volumeCbm: "2.5", packageCount: 3 };
+  const fixture = (permissions: string[]) => {
+    const service = { create: vi.fn().mockResolvedValue({ requestId: id }), detail: vi.fn().mockResolvedValue({ id }), update: vi.fn().mockResolvedValue({ id }), remove: vi.fn().mockResolvedValue({ id }) };
+    return { service, app: createApp(service, permissions) };
+  };
+  it.each([['post', '/admin/inquiries'], ['put', `/inquiries/${id}`], ['delete', `/inquiries/${id}`]])('denies %s without permission', async (method, path) => {
+    const { app } = fixture(['inquiry.read']);
+    const response = await request(app)[method as 'post'](`/api/v1${path}`).set('Authorization', 'Bearer token').send(input);
+    expect(response.status).toBe(403);
+  });
+  it('requires authentication for mutation', async () => {
+    const { app } = fixture(['inquiry.update']);
+    expect((await request(app).put(`/api/v1/inquiries/${id}`).send(input)).status).toBe(401);
+  });
+  it('creates, reads, updates and deletes through permission guarded endpoints', async () => {
+    const { app, service } = fixture(['inquiry.read', 'inquiry.create', 'inquiry.update', 'inquiry.delete']);
+    expect((await request(app).post('/api/v1/admin/inquiries').set('Authorization', 'Bearer token').send(input)).status).toBe(201);
+    expect((await request(app).get(`/api/v1/inquiries/${id}`).set('Authorization', 'Bearer token')).status).toBe(200);
+    expect((await request(app).put(`/api/v1/inquiries/${id}`).set('Authorization', 'Bearer token').send({ ...input, actorId: 'spoof' })).status).toBe(200);
+    expect(service.update).toHaveBeenCalledWith(id, expect.not.objectContaining({ actorId: 'spoof' }), 'user-1');
+    expect((await request(app).delete(`/api/v1/inquiries/${id}`).set('Authorization', 'Bearer token')).status).toBe(200);
+    expect(service.remove).toHaveBeenCalledWith(id, 'user-1');
+  });
+  it('rejects invalid IDs and missing cargo before calling the service', async () => {
+    const { app, service } = fixture(['inquiry.update']);
+    expect((await request(app).put('/api/v1/inquiries/invalid').set('Authorization', 'Bearer token').send(input)).status).toBe(400);
+    expect((await request(app).put(`/api/v1/inquiries/${id}`).set('Authorization', 'Bearer token').send({ ...input, volumeCbm: undefined })).status).toBe(400);
+    expect(service.update).not.toHaveBeenCalled();
+  });
+});

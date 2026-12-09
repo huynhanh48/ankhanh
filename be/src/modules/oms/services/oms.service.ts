@@ -1,3 +1,4 @@
+import { packageVolumeCbm } from "../../../shared/utils/package-volume.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { ShipmentStatus } from "@prisma/client";
 import type { AuditService } from "../../audit/services/audit.service.js";
@@ -185,7 +186,7 @@ export class OmsService {
     // The screen shows only the transitions the Backend would accept.
     return { ...page, items: page.items.map((item: { status: ShipmentStatus }) => ({ ...item, allowedNextStatuses: allowedNextStatuses(item.status) })) };
   }
-  listPackages(query: ListPackagesQuery, userId: string) { return this.repository.listPackages(query, userId); }
+  async listPackages(query: ListPackagesQuery, userId: string) { const result = await this.repository.listPackages(query, userId); return { ...result, items: result.items.map((parcel) => this.presentPackage(parcel)) }; }
   async getPackage(id: string, actorId: string) { const parcel = await this.loadPackage(id); await this.ensurePackageHubAccess(parcel.currentHubId, actorId); return this.presentPackage(parcel); }
   async getPackageEvents(id: string, actorId: string) { const parcel = await this.loadPackage(id); await this.ensurePackageHubAccess(parcel.currentHubId, actorId); return this.repository.findPackageEvents(id); }
 
@@ -217,8 +218,8 @@ export class OmsService {
         action: "PACKAGE_UPDATED",
         entityType: "package",
         entityId: id,
-        before: { description: existing.description, weightKg: existing.weightKg?.toString() ?? null, lengthCm: existing.lengthCm?.toString() ?? null, widthCm: existing.widthCm?.toString() ?? null, heightCm: existing.heightCm?.toString() ?? null },
-        after: { description: parcel.description, weightKg: parcel.weightKg?.toString() ?? null, lengthCm: parcel.lengthCm?.toString() ?? null, widthCm: parcel.widthCm?.toString() ?? null, heightCm: parcel.heightCm?.toString() ?? null },
+        before: { description: existing.description, weightKg: existing.weightKg?.toString() ?? null, lengthCm: existing.lengthCm?.toString() ?? null, widthCm: existing.widthCm?.toString() ?? null, volumeCbm: existing.volumeCbm?.toString() ?? null, heightCm: existing.heightCm?.toString() ?? null },
+        after: { description: parcel.description, weightKg: parcel.weightKg?.toString() ?? null, lengthCm: parcel.lengthCm?.toString() ?? null, widthCm: parcel.widthCm?.toString() ?? null, volumeCbm: parcel.volumeCbm?.toString() ?? null, heightCm: parcel.heightCm?.toString() ?? null },
       });
       return this.presentPackage(parcel);
     } catch (error) {
@@ -377,13 +378,13 @@ export class OmsService {
   private withTracking<T extends { trackingNumber: string }>(entity: T) {
     return { ...entity, qrCodeUrl: publicQrPath(entity.trackingNumber), trackingUrl: publicTrackingUrl(entity.trackingNumber) };
   }
-  private presentPackage<T extends { trackingNumber: string }>(parcel: T) { return this.withTracking(parcel); }
+  private presentPackage<T extends { trackingNumber: string } & Parameters<typeof packageVolumeCbm>[0]>(parcel: T) { return { ...this.withTracking(parcel), effectiveVolumeCbm: packageVolumeCbm(parcel)?.toString() ?? null }; }
   private presentShipment<T extends { trackingNumber: string; status: ShipmentStatus; packages?: Array<{ trackingNumber: string }> }>(shipment: T) {
     return {
       ...this.withTracking(shipment),
       // The screen offers exactly the transitions the Backend would accept.
       allowedNextStatuses: allowedNextStatuses(shipment.status),
-      packages: shipment.packages?.map((parcel) => this.withTracking(parcel)),
+      packages: shipment.packages?.map((parcel) => this.presentPackage(parcel)),
     };
   }
 

@@ -411,6 +411,7 @@ export class OmsRepository {
         lengthCm: input.lengthCm ? new Prisma.Decimal(input.lengthCm) : undefined,
         widthCm: input.widthCm ? new Prisma.Decimal(input.widthCm) : undefined,
         heightCm: input.heightCm ? new Prisma.Decimal(input.heightCm) : undefined,
+        volumeCbm: input.volumeCbm === null ? null : input.volumeCbm ? new Prisma.Decimal(input.volumeCbm) : undefined,
         description: input.description,
       } });
       if (input.warehouseLocationId) await tx.packageLocation.create({ data: { packageId: parcel.id, warehouseLocationId: input.warehouseLocationId } });
@@ -430,9 +431,10 @@ export class OmsRepository {
         lengthCm: input.lengthCm ? new Prisma.Decimal(input.lengthCm) : undefined,
         widthCm: input.widthCm ? new Prisma.Decimal(input.widthCm) : undefined,
         heightCm: input.heightCm ? new Prisma.Decimal(input.heightCm) : undefined,
+        volumeCbm: input.volumeCbm === null ? null : input.volumeCbm ? new Prisma.Decimal(input.volumeCbm) : undefined,
       };
       const updated = await tx.package.update({ where: { id }, data: measurements, include: packageInclude });
-      if (input.weightKg || input.lengthCm || input.widthCm || input.heightCm) {
+      if (input.weightKg || input.lengthCm || input.widthCm || input.heightCm || input.volumeCbm !== undefined) {
         await tx.packageEvent.create({ data: { packageId: id, hubId: updated.currentHubId, eventType: "MEASURED", status: updated.status, metadata: { actorId, ...Object.fromEntries(Object.entries(input).filter(([key]) => key !== "description")) } } });
       }
       return updated;

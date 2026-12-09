@@ -12,6 +12,8 @@ export interface PublicInquiryInput {
   origin?: string;
   destination?: string;
   weightKg?: string;
+  volumeCbm?: string;
+  packageCount?: number;
   notes?: string;
 }
 
@@ -69,7 +71,7 @@ export interface TrackingResult {
   cargoDetails?: {
     commodity?: string;
     grossWeightKg?: number;
-    volumeCbm?: number;
+    volumeCbm?: string | number | null;
     packageCount?: number;
   };
   milestones: Array<{

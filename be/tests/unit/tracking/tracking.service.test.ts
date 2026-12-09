@@ -52,6 +52,17 @@ const statusFor = async (packages: ReturnType<typeof packageAtHub>[]) => {
 };
 
 describe("TrackingService public package-aware status", () => {
+  it("sums declared and derived m3 as exact strings for public tracking", async () => {
+    const result = await statusFor([
+      packageAtHub({ volumeCbm: "0.1" }),
+      packageAtHub({ volumeCbm: null, lengthCm: "100", widthCm: "100", heightCm: "20" }),
+    ]);
+    expect(result.cargoDetails).toEqual({ packageCount: 2, volumeCbm: "0.3" });
+  });
+  it("keeps unknown aggregate volume unknown rather than displaying a partial total", async () => {
+    const result = await statusFor([packageAtHub({ volumeCbm: "0.1" }), packageAtHub()]);
+    expect(result.cargoDetails.volumeCbm).toBeNull();
+  });
   it("summarizes a single package at a hub", async () => {
     const result = await statusFor([packageAtHub()]);
     expect(result).toMatchObject({

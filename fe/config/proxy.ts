@@ -9,7 +9,7 @@
  *
  * @doc https://umijs.org/docs/guides/proxy
  */
-const backendTarget = process.env.API_PROXY_TARGET || 'http://localhost:3000';
+const backendTarget = process.env.API_PROXY_TARGET || 'http://localhost:4000';
 const backendProxy = {
   '/api': {
     target: backendTarget,

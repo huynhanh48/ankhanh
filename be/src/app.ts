@@ -24,7 +24,7 @@ import { IdempotencyService } from "./shared/idempotency/idempotency.service.js"
 import { apiLimiter, authLimiter, publicLimiter } from "./shared/middlewares/rate-limit.js";
 import { buildManifestsRouter, ManifestController, ManifestRepository, ManifestService } from "./modules/manifests/index.js";
 import { BillingController, BillingRepository, BillingService, buildBillingRouter } from "./modules/billing/index.js";
-import { buildReportsRouter, ReportController, ReportRepository, ReportService } from "./modules/reports/index.js";
+import { buildReportsRouter, ReportController, ReportRepository, ReportService, ExportController, ExportService, ExportRepository } from "./modules/reports/index.js";
 import { ApprovalController, ApprovalRepository, ApprovalService, buildApprovalsRouter, DepartureRepository, DepartureService } from "./modules/approvals/index.js";
 import { prisma } from "./shared/database/prisma.js";
 import { errorHandler } from "./shared/middlewares/error-handler.js";
@@ -87,7 +87,7 @@ const trackingService = new TrackingService(new TrackingRepository(prisma));
 const trackingRouter = buildTrackingRouter(new TrackingController(trackingService, new TrackingQrService()), tokens, iam);
 const manifestsRouter = buildManifestsRouter(new ManifestController(new ManifestService(new ManifestRepository(prisma), audit)), tokens, iam);
 const billingRouter = buildBillingRouter(new BillingController(new BillingService(new BillingRepository(prisma), audit)), tokens, iam);
-const reportsRouter = buildReportsRouter(new ReportController(new ReportService(new ReportRepository(prisma))), tokens, iam);
+const reportsRouter = buildReportsRouter(new ReportController(new ReportService(new ReportRepository(prisma))), tokens, iam, new ExportController(new ExportService(new ExportRepository(prisma))));
 const publicInquiryRouter = buildPublicInquiryRouter(
   new PublicInquiryController(new PublicInquiryService(new PublicInquiryRepository(prisma))),
   tokens,

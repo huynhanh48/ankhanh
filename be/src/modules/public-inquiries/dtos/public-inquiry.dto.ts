@@ -24,10 +24,12 @@ export const createPublicInquiryDto = z.object({
   origin: z.string().trim().min(1).max(255).optional(),
   destination: z.string().trim().min(1).max(255).optional(),
   weightKg: weight.optional(),
+  volumeCbm: z.string().trim().regex(/^(?=.*[1-9])\d{1,12}(?:\.\d{1,6})?$/, "Volume must be a positive decimal with up to six fraction digits").optional(),
+  packageCount: z.number().int().positive().max(2147483647).optional(),
   notes: z.string().trim().max(2000).optional(),
 }).superRefine((inquiry, context) => {
   if (inquiry.type === "QUOTE") {
-    for (const field of ["serviceType", "origin", "destination", "weightKg"] as const) {
+    for (const field of ["serviceType", "origin", "destination"] as const) {
       if (!inquiry[field]) {
         context.addIssue({
           code: "custom",
@@ -36,6 +38,13 @@ export const createPublicInquiryDto = z.object({
         });
       }
     }
+  }
+  if (inquiry.type === "QUOTE" && !inquiry.weightKg && !inquiry.volumeCbm) {
+    context.addIssue({ code: "custom", path: ["volumeCbm"], message: "Weight or volume is required for a quote request" });
+  }
+  const cargoNotes = [inquiry.volumeCbm ? `Số khối: ${inquiry.volumeCbm} m³` : undefined, inquiry.packageCount ? `Số kiện: ${inquiry.packageCount}` : undefined, inquiry.notes].filter(Boolean).join("\n");
+  if (cargoNotes.length > 2000) {
+    context.addIssue({ code: "custom", path: ["notes"], message: "Cargo details and notes must not exceed 2000 characters" });
   }
   if (inquiry.type === "CONTACT" && !inquiry.email) {
     context.addIssue({

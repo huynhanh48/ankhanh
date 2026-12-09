@@ -81,14 +81,14 @@ const operationFrames: OperationFrame[] = [
       {
         step: '08',
         title: 'Giao hàng tận tay',
-        desc: 'Bưu tá giao tận tay, thu COD và xác nhận ký số e-POD tức thì.',
+        desc: 'Bưu tá giao tận tay, xác nhận ký số e-POD tức thì.',
         image: '/img/operations/step-8.webp',
         tagline: 'Ký số e-POD thời gian thực',
       },
       {
         step: '09',
         title: 'Đối soát & Báo cáo',
-        desc: 'Đối soát COD tự động trong ngày, báo cáo SLA minh bạch trên TMS.',
+        desc: 'Cập nhật chứng từ giao nhận trong ngày, báo cáo SLA minh bạch trên TMS.',
         image: '/img/operations/step-9.webp',
         tagline: 'Đối soát linh hoạt 24h',
       },

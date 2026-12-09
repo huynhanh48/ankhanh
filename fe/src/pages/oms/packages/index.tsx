@@ -1,7 +1,10 @@
+import { fetchPackagesExcel } from '@/services/ankhanh/api';
+import { downloadFile } from '@/services/ankhanh/download';
 import {
   DeleteOutlined,
   EditOutlined,
   FilterOutlined,
+  FileExcelOutlined,
   PlusOutlined,
   PrinterOutlined,
   ReloadOutlined,
@@ -79,6 +82,7 @@ type PackageForm = {
   lengthCm?: string;
   widthCm?: string;
   heightCm?: string;
+  volumeCbm?: string | null;
 };
 
 type MeasurementsForm = {
@@ -87,6 +91,7 @@ type MeasurementsForm = {
   lengthCm?: string;
   widthCm?: string;
   heightCm?: string;
+  volumeCbm?: string | null;
 };
 
 type PackageAdvancedFilters = {
@@ -101,6 +106,7 @@ type PackageColumnKey =
   | 'status'
   | 'weightKg'
   | 'dimensions'
+  | 'volumeCbm'
   | 'print'
   | 'actions';
 
@@ -167,6 +173,7 @@ const PackagesPage: React.FC = () => {
   const [shipmentPackage, setShipmentPackage] = useState<ShipmentPackage>();
   const [packages, setPackages] = useState<ShipmentPackage[]>([]);
   const [selectedPackageIds, setSelectedPackageIds] = useState<string[]>([]);
+  const packageSelectionScope = useRef('');
   const [archivedPackages, setArchivedPackages] = useState<ShipmentPackage[]>(
     [],
   );
@@ -206,6 +213,7 @@ const PackagesPage: React.FC = () => {
     PackageColumnKey[]
   >([]);
   const [packageSettingsOpen, setPackageSettingsOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [measurementsOpen, setMeasurementsOpen] = useState(false);
@@ -236,6 +244,11 @@ const PackagesPage: React.FC = () => {
       selectedShipmentId = shipmentFilterId,
     ) => {
       if (!canRead) return;
+      const selectionScope = JSON.stringify([search.trim(), selectedShipmentId, filters.status, filters.currentHubId]);
+      if (packageSelectionScope.current !== selectionScope) {
+        setSelectedPackageIds([]);
+        packageSelectionScope.current = selectionScope;
+      }
       setListLoading(true);
       try {
         if (selectedShipmentId) {
@@ -263,7 +276,6 @@ const PackagesPage: React.FC = () => {
           });
           const start = (page - 1) * 10;
           setPackages(matchingPackages.slice(start, start + 10));
-          setSelectedPackageIds([]);
           setListTotal(matchingPackages.length);
           setListPage(page);
           setShipmentFilterNumber(shipment.trackingNumber);
@@ -279,7 +291,6 @@ const PackagesPage: React.FC = () => {
           sortOrder: sort.sortOrder,
         });
         setPackages(result.items);
-        setSelectedPackageIds([]);
         setListTotal(result.total);
         setListPage(result.page);
       } catch (error) {
@@ -561,11 +572,22 @@ const PackagesPage: React.FC = () => {
     }
   };
 
+  const exportPackages = async () => {
+    setExporting(true);
+    try {
+      await downloadFile(() => fetchPackagesExcel(selectedPackageIds.length ? {} : { search: listSearch || undefined, shipmentId: shipmentFilterId || undefined,
+        status: packageAdvancedFilters.status, currentHubId: packageAdvancedFilters.currentHubId }, selectedPackageIds.length ? selectedPackageIds : undefined), 'kien-hang.xlsx');
+    } catch (error) { message.error(getApiErrorMessage(error, 'Không thể xuất Excel kiện hàng.')); }
+    finally { setExporting(false); }
+  };
+
   const submitCreate = async (values: PackageForm) => {
     setSaving(true);
     try {
       const { shipmentId, ...input } = values;
-      const result = await createPackage(shipmentId, input);
+      const result = await createPackage(shipmentId, Object.fromEntries(
+        Object.entries(input).filter(([, value]) => value !== undefined && value !== ''),
+      ));
       setCreateOpen(false);
       createForm.resetFields();
       message.success('Đã tạo kiện hàng.');
@@ -592,6 +614,7 @@ const PackagesPage: React.FC = () => {
       lengthCm: shipmentPackage?.lengthCm ?? undefined,
       widthCm: shipmentPackage?.widthCm ?? undefined,
       heightCm: shipmentPackage?.heightCm ?? undefined,
+      volumeCbm: shipmentPackage?.volumeCbm ?? undefined,
     });
     setMeasurementsOpen(true);
   };
@@ -603,6 +626,8 @@ const PackagesPage: React.FC = () => {
         ([, value]) => value !== undefined && value !== '',
       ),
     ) as MeasurementsForm;
+    if (values.description === '') input.description = null;
+    if (values.volumeCbm === '' && shipmentPackage.volumeCbm) input.volumeCbm = null;
     if (!Object.keys(input).length) {
       message.warning('Nhập ít nhất một thông số cần cập nhật.');
       return false;
@@ -793,6 +818,12 @@ const PackagesPage: React.FC = () => {
         row.weightKg ? `${row.weightKg} kg` : '—',
     },
     {
+      title: 'Thể tích (m³)',
+      key: 'volumeCbm',
+      width: 140,
+      render: (_: unknown, row: ShipmentPackage) => row.effectiveVolumeCbm ?? row.volumeCbm ?? '—',
+    },
+    {
       title: 'Kích thước',
       key: 'dimensions',
       width: 180,
@@ -837,6 +868,7 @@ const PackagesPage: React.FC = () => {
                       lengthCm: row.lengthCm ?? undefined,
                       widthCm: row.widthCm ?? undefined,
                       heightCm: row.heightCm ?? undefined,
+                      volumeCbm: row.volumeCbm ?? undefined,
                     });
                     setMeasurementsOpen(true);
                   });
@@ -935,6 +967,16 @@ const PackagesPage: React.FC = () => {
                 Tìm
               </Button>
             </Space.Compact>
+            <Button
+              type="primary"
+              icon={<FileExcelOutlined aria-hidden />}
+              loading={exporting}
+              onClick={() => void exportPackages()}
+            >
+              {selectedPackageIds.length
+                ? `Xuất Excel (${selectedPackageIds.length} kiện đã chọn)`
+                : 'Xuất Excel tất cả'}
+            </Button>
             <Button icon={<FilterOutlined />} onClick={openPackageSettings}>
               Bộ lọc & cột
             </Button>
@@ -1027,14 +1069,11 @@ const PackagesPage: React.FC = () => {
             columns={visiblePackageColumns}
             dataSource={packages}
             loading={listLoading}
-            rowSelection={
-              canArchivePackages
-                ? {
-                    selectedRowKeys: selectedPackageIds,
-                    onChange: (keys) => setSelectedPackageIds(keys.map(String)),
-                  }
-                : undefined
-            }
+            rowSelection={{
+              selectedRowKeys: selectedPackageIds,
+              preserveSelectedRowKeys: true,
+              onChange: (keys) => setSelectedPackageIds(keys.map(String)),
+            }}
             scroll={{ x: 'max-content' }}
             onRow={(row) => ({
               onClick: () => {
@@ -1138,8 +1177,11 @@ const PackagesPage: React.FC = () => {
               <Descriptions.Item label="Vị trí">
                 {shipmentPackage.locations?.[0]?.warehouseLocation.code ?? '—'}
               </Descriptions.Item>
-              <Descriptions.Item label="Mô tả">
-                {shipmentPackage.description || '—'}
+              <Descriptions.Item label="Thể tích (m³)">
+                {shipmentPackage.effectiveVolumeCbm ?? shipmentPackage.volumeCbm ?? '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Nội dung hàng hóa">
+                {shipmentPackage.description ?? ''}
               </Descriptions.Item>
               <Descriptions.Item label="Tạo lúc">
                 {formatDate(shipmentPackage.createdAt)}
@@ -1260,7 +1302,11 @@ const PackagesPage: React.FC = () => {
               }}
             />
           </Form.Item>
-          <Form.Item label="Mô tả kiện" name="description">
+          <Form.Item label="Thể tích khai báo (m³)" name="volumeCbm" rules={[measurementRule(6)]}
+            extra="Để trống để tính từ dài × rộng × cao (cm) / 1.000.000.">
+            <Input inputMode="decimal" placeholder="Ví dụ: 0.125" />
+          </Form.Item>
+          <Form.Item label="Nội dung hàng hóa" name="description">
             <Input.TextArea rows={2} maxLength={2000} />
           </Form.Item>
           {canReadHubs ? (
@@ -1351,7 +1397,11 @@ const PackagesPage: React.FC = () => {
           layout="vertical"
           onFinish={submitMeasurements}
         >
-          <Form.Item label="Mô tả kiện" name="description">
+          <Form.Item label="Thể tích khai báo (m³)" name="volumeCbm" rules={[measurementRule(6)]}
+            extra="Để trống để tính từ dài × rộng × cao (cm) / 1.000.000.">
+            <Input inputMode="decimal" placeholder="Ví dụ: 0.125" />
+          </Form.Item>
+          <Form.Item label="Nội dung hàng hóa" name="description">
             <Input.TextArea rows={2} maxLength={2000} />
           </Form.Item>
           <Form.Item
@@ -1429,7 +1479,7 @@ const PackagesPage: React.FC = () => {
               render: (_: unknown, row) => row.shipment?.trackingNumber ?? '—',
             },
             {
-              title: 'Mô tả',
+              title: 'Nội dung hàng hóa',
               dataIndex: 'description',
               render: (value: string | null) => value || '—',
             },
@@ -1566,6 +1616,7 @@ const PackagesPage: React.FC = () => {
               options={[
                 { label: 'Khối lượng', value: 'weightKg' },
                 { label: 'Kích thước', value: 'dimensions' },
+                { label: 'Thể tích (m³)', value: 'volumeCbm' },
               ]}
             />
           </div>

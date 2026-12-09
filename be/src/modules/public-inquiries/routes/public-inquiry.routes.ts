@@ -17,6 +17,10 @@ export const buildPublicInquiryRouter = (
   // Authenticated admin endpoint for viewing inquiries
   if (tokens && iam) {
     const auth = authenticate(tokens, iam);
+    router.post("/admin/inquiries", auth, requirePermission("inquiry.create"), controller.create);
+    router.get("/inquiries/:id", auth, requirePermission("inquiry.read"), controller.detail);
+    router.put("/inquiries/:id", auth, requirePermission("inquiry.update"), controller.update);
+    router.delete("/inquiries/:id", auth, requirePermission("inquiry.delete"), controller.remove);
     router.get("/inquiries", auth, requirePermission("inquiry.read"), controller.list);
   }
 

@@ -83,8 +83,8 @@ type ShipmentForm = {
 
 type CompleteAddress = AddressValue & {
   addressLine: string;
-  provinceCode: string;
-  wardCode: string;
+  provinceCode?: string;
+  wardCode?: string;
 };
 
 type ShipmentStatusUpdateForm = {
@@ -104,7 +104,7 @@ const isCompleteAddress = (
   address?: AddressValue,
 ): address is CompleteAddress =>
   Boolean(
-    address?.addressLine?.trim() && address.provinceCode && address.wardCode,
+    address?.addressLine?.trim() && (address.international ? address.country?.trim() : address.provinceCode && address.wardCode),
   );
 
 const shipmentStatus: Record<string, { label: string; color: string }> = {
@@ -386,7 +386,7 @@ const ShipmentsPage: React.FC = () => {
       Boolean(
         address?.addressLine?.trim() ||
           address?.provinceCode ||
-          address?.wardCode,
+          address?.wardCode || address?.country?.trim() || address?.city?.trim() || address?.district?.trim() || address?.postalCode?.trim(),
       );
     if (
       (hasAnyAddress(values.senderAddress) &&
@@ -395,7 +395,7 @@ const ShipmentsPage: React.FC = () => {
         !isCompleteAddress(values.recipientAddress))
     ) {
       message.error(
-        'Địa chỉ người gửi/người nhận cần đủ số nhà, tỉnh/thành và phường/xã.',
+        'Nhập đủ địa chỉ Việt Nam hoặc địa chỉ nước ngoài và quốc gia.',
       );
       return false;
     }
@@ -404,7 +404,7 @@ const ShipmentsPage: React.FC = () => {
       !isCompleteAddress(destinationAddressInput)
     ) {
       message.error(
-        'Địa chỉ lấy hàng và giao hàng cần đủ số nhà, tỉnh/thành và phường/xã.',
+        'Nhập đủ địa chỉ lấy/giao hàng và quốc gia hoặc tỉnh/thành, phường/xã.',
       );
       return false;
     }
@@ -412,6 +412,8 @@ const ShipmentsPage: React.FC = () => {
     setSaving(true);
     try {
       const formatAddress = async (address: CompleteAddress) => {
+        if (address.international && address.country?.trim()) return [address.addressLine, address.district, address.city, address.postalCode, address.country].map((part) => part?.trim()).filter(Boolean).join(', ');
+        if (!address.provinceCode || !address.wardCode) throw new Error("Địa chỉ chưa đầy đủ.");
         const resolved = await resolveAddress(
           address.provinceCode,
           address.wardCode,
@@ -426,7 +428,7 @@ const ShipmentsPage: React.FC = () => {
         sender: {
           ...values.sender,
           ...(isCompleteAddress(values.senderAddress)
-            ? {
+            ? values.senderAddress.international ? { address: await formatAddress(values.senderAddress) } : {
                 addressLine: values.senderAddress.addressLine,
                 provinceCode: values.senderAddress.provinceCode,
                 wardCode: values.senderAddress.wardCode,
@@ -436,7 +438,7 @@ const ShipmentsPage: React.FC = () => {
         recipient: {
           ...values.recipient,
           ...(isCompleteAddress(values.recipientAddress)
-            ? {
+            ? values.recipientAddress.international ? { address: await formatAddress(values.recipientAddress) } : {
                 addressLine: values.recipientAddress.addressLine,
                 provinceCode: values.recipientAddress.provinceCode,
                 wardCode: values.recipientAddress.wardCode,
@@ -1717,7 +1719,7 @@ const ShipmentsPage: React.FC = () => {
             </Form.Item>
           </Space>
           <Form.Item label="Địa chỉ người gửi" name="senderAddress">
-            <AddressFields />
+            <AddressFields allowInternational />
           </Form.Item>
 
           <Typography.Title level={5}>Thông tin người nhận</Typography.Title>
@@ -1741,7 +1743,7 @@ const ShipmentsPage: React.FC = () => {
             </Form.Item>
           </Space>
           <Form.Item label="Địa chỉ người nhận" name="recipientAddress">
-            <AddressFields />
+            <AddressFields allowInternational />
           </Form.Item>
 
           <Space align="start" style={{ display: 'flex' }} wrap>
@@ -1753,19 +1755,17 @@ const ShipmentsPage: React.FC = () => {
                 {
                   validator: async (_, value?: AddressValue) => {
                     if (
-                      value?.addressLine &&
-                      value.provinceCode &&
-                      value.wardCode
+                      isCompleteAddress(value)
                     )
                       return;
                     throw new Error(
-                      'Nhập địa chỉ và chọn tỉnh/thành, phường/xã.',
+                      'Nhập địa chỉ và quốc gia hoặc chọn tỉnh/thành, phường/xã.',
                     );
                   },
                 },
               ]}
             >
-              <AddressFields />
+              <AddressFields allowInternational />
             </Form.Item>
             <Form.Item
               label="Địa chỉ giao hàng"
@@ -1775,19 +1775,17 @@ const ShipmentsPage: React.FC = () => {
                 {
                   validator: async (_, value?: AddressValue) => {
                     if (
-                      value?.addressLine &&
-                      value.provinceCode &&
-                      value.wardCode
+                      isCompleteAddress(value)
                     )
                       return;
                     throw new Error(
-                      'Nhập địa chỉ và chọn tỉnh/thành, phường/xã.',
+                      'Nhập địa chỉ và quốc gia hoặc chọn tỉnh/thành, phường/xã.',
                     );
                   },
                 },
               ]}
             >
-              <AddressFields />
+              <AddressFields allowInternational />
             </Form.Item>
           </Space>
           <Form.Item

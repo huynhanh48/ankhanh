@@ -61,6 +61,26 @@ docker compose ps
 curl http://localhost:4000/health
 ```
 
+Chỉ chạy Backend và PostgreSQL trong Docker (Backend tự restart khi lưu code):
+
+```bash
+docker compose -f compose.yaml -f compose.dev.yaml -f compose.backend-dev.yaml up -d --build backend postgres
+```
+
+Chạy giao diện ở hai terminal trên máy:
+
+```bash
+cd fe
+API_PROXY_TARGET=http://localhost:4000 PORT=4001 npm run dev
+```
+
+```bash
+cd web
+NEXT_PUBLIC_API_BASE_URL=http://localhost:4000/api/v1 NEXT_PUBLIC_ADMIN_PORTAL_URL=http://localhost:4001 npm run dev -- --port 4002
+```
+
+Cấu hình riêng này không dùng Redis; cache GPS/tuyến nằm trong bộ nhớ Backend và mất khi Backend restart. PostgreSQL vẫn dùng persistent volume hiện có. Khi chỉ sửa source không cần build lại; khi đổi dependency hoặc Dockerfile cần cập nhật dependency/build lại container.
+
 ### 3. Production
 
 ```bash
@@ -142,3 +162,35 @@ compose.prod.yaml   lớp production (image production, mở cổng host)
 ```
 
 Quy tắc phát triển và kiến trúc: [`AGENTS.md`](./AGENTS.md).
+
+## Địa chỉ quốc tế và thể tích kiện hàng
+
+- Trong form tạo đơn, chọn **Nước ngoài** cho từng địa chỉ người gửi, người nhận, lấy hàng hoặc giao hàng; nhập quốc gia và địa chỉ đầy đủ (đường, thành phố/bang, mã bưu chính). Địa chỉ được lưu dưới dạng chuỗi đầy đủ, không dùng mã tỉnh/phường Việt Nam cho địa chỉ nước ngoài.
+- Kiện hàng hỗ trợ `volumeCbm` (m³), số thập phân dương tối đa 6 chữ số sau dấu chấm. Không bắt buộc nhập dài/rộng/cao khi đã biết m³.
+- `volumeCbm` là thể tích khai báo; `effectiveVolumeCbm` là thể tích sử dụng: ưu tiên khai báo, nếu không có thì tính dài × rộng × cao (cm) / 1.000.000 bằng Decimal. Thiếu kích thước thì để chưa có dữ liệu. Khi sửa, gửi `volumeCbm: null` để xóa khai báo và quay về tính theo kích thước.
+- Chi tiết kiện và cột tùy chọn **Thể tích (m³)** hiển thị thể tích sử dụng. Tra cứu công khai trả `cargoDetails.volumeCbm` dạng chuỗi Decimal; tổng đơn chỉ hiển thị khi tất cả kiện đều xác định được thể tích.
+- Migration `20261208070000_package_volume_cbm` chỉ thêm cột nullable và ràng buộc số dương; không thay đổi số đo hoặc dữ liệu kiện cũ. Thể tích không thay thế kiểm tra tải trọng kg của xe và không tự thay đổi chính sách cước.
+
+## Xuất Excel và dữ liệu demo
+
+- Trang **Kiện hàng → Xuất Excel** tải tất cả kiện khớp bộ lọc đang áp dụng, không chỉ trang hiện tại. Giới hạn 10.000 kiện mỗi lần; vượt giới hạn cần thu hẹp bộ lọc.
+- Trong chi tiết chuyến ở **Vận tải và điều phối → Xuất bảng kê Excel**: tổng số kiện/kg/m³ theo kế hoạch và theo quét lên xe, xe/tải trọng/tài xế, danh sách kiện, điểm trả hàng và lộ trình trung chuyển kế hoạch.
+- Tài khoản có `billing.charge.read` có thêm sheet cước và thu cước. Chưa có dữ liệu thì để trống số tiền/người thu. Có thể bổ sung vào Excel để theo dõi; các thay đổi trong file không ghi ngược về database. Công thức tổng VND tự tính khi nhập số tiền; không cộng chung các loại tiền.
+- Cước hiện thuộc đơn, không có quy tắc phân bổ doanh thu theo chuyến/chặng. Mỗi đơn chỉ tính một lần trong một bảng kê, nhưng không cộng các file chuyến để tính doanh thu công ty khi đơn đi nhiều chuyến.
+- Backend kiểm tra Permission và phạm vi Hub trước khi xuất; dữ liệu tài chính không được xuất cho tài khoản thiếu quyền.
+
+Tạo dữ liệu development để test (không xóa hoặc ghi đè dữ liệu đang có):
+
+```bash
+docker compose -f compose.yaml -f compose.dev.yaml -f compose.backend-dev.yaml exec backend npm run prisma:seed:demo
+```
+
+Bộ `DEMO20`: 20 đơn, 40 kiện, 4 xe 8 tấn/tài xế/chuyến, 3 kho (có chành trung gian), tuyến, chứng từ và trạng thái mẫu. Có địa chỉ Bangkok, số đo kg/m³; cước phí để trống. Chạy lại không tạo trùng; `--force` bị từ chối. Seed chỉ chạy với `NODE_ENV=development`.
+
+### Chọn kiện khi xuất Excel
+
+Tích checkbox các kiện cần xuất (giữ lựa chọn khi đổi trang), rồi bấm **Xuất Excel (N kiện đã chọn)**. Đổi bộ lọc sẽ xóa lựa chọn cũ. Không chọn kiện nào thì **Xuất Excel tất cả** xuất toàn bộ kết quả theo bộ lọc, không giới hạn ở trang đang xem. Backend vẫn kiểm tra phạm vi kho cho từng kiện đã chọn; không xuất thiếu một phần nếu có kiện không còn truy cập được.
+
+Trạng thái trên tất cả sheet được hiển thị bằng tiếng Việt. Số nguyên không có dấu thập phân thừa; phần thập phân dùng số chữ số thực tế, dấu phẩy/chấm do thiết lập vùng của Excel quyết định. Màu dòng xen kẽ, cố định cột mã, bộ lọc và thiết lập in ngang áp dụng cho các file mới tải xuống.
+
+Nội dung hàng hóa là trường tùy chọn, chỉ lưu nội dung người dùng nhập. Bỏ trống hoặc xóa nội dung thì không sinh mô tả thay thế; seed demo cũng không tạo mô tả kỹ thuật. File Excel chỉ chứa số liệu, không chèn các dòng hướng dẫn dài.
